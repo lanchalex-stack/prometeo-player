@@ -87,6 +87,9 @@ module.exports = {
     /* ---- v42: Agregar música, memorias (SD / USB) y ordenar ---- */
     /** memorias del teléfono: [{name, label, removable, primary, mounted, free, total, indexed, songs}] */
     volumes: function () { return call('volumes'); },
+    /** v46: el video suena dentro del editor. c = open {mid|uri, at, rect} · rect {x,y,w,h,vw,show} · cmd {c, a, b} · close.
+     *  Los avisos llegan por onTv como {type:'edprev', state:'pos'|'playing'|'paused'|'full'|'error', ms, playing} */
+    edPrev: function (c, o) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'edPrev', [c, o || {}]); }); },
     /** v45d: {name, code, target, sdk, release} de la app instalada */
     appInfo: function () { return call('appInfo'); },
     /** v45c: true si el archivo de la canción {mid, uri} todavía se puede abrir */

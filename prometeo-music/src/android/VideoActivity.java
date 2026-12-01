@@ -43,6 +43,7 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import androidx.annotation.OptIn;
@@ -159,7 +160,8 @@ public class VideoActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
-            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            /* v46: en Android 11+ se usa ALWAYS (SHORT_EDGES quedó obsoleto en Android 15) */
+            lp.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30 ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(lp);
         }
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
@@ -194,6 +196,7 @@ public class VideoActivity extends Activity {
             JSONObject st = o.optJSONObject("s"); if (st != null) S = st;
             aspect = o.optString("aspect", "fit");
             quality = o.optString("quality", "auto");
+            if (o.optJSONObject("bar") != null) barCfg = o.optJSONObject("bar");
         }
         if (list.isEmpty()) {
             /* Compatibilidad: un solo canal por el Intent */
@@ -209,6 +212,25 @@ public class VideoActivity extends Activity {
     /* ============================ TEXTOS ============================ */
     private String s(String k, String def) { String v = S.optString(k, ""); return v.length() > 0 ? v : def; }
     private static String fmt(String t, Object... a) { for (int i = 0; i < a.length; i++) t = t.replace("{" + i + "}", String.valueOf(a[i])); return t; }
+    /* v46: películas / episodios de listas M3U (tienen duración): barra neón del color del skin. En vivo: sin barra. */
+    private JSONObject barCfg;
+    private LinearLayout vodRow; private SeekBar vodSeek; private TextView vodCur, vodDur; private boolean vodDrag = false;
+    private static String hms(long ms) { long sec = Math.max(0, ms / 1000); return sec >= 3600 ? String.format(Locale.ROOT, "%d:%02d:%02d", sec / 3600, (sec / 60) % 60, sec % 60) : String.format(Locale.ROOT, "%d:%02d", sec / 60, sec % 60); }
+    private boolean isVod() { return player != null && !player.isCurrentMediaItemLive() && player.isCurrentMediaItemSeekable() && player.getDuration() > 0; }   /* TIME_UNSET es negativo */
+    private final Runnable vodTick = new Runnable() {
+        public void run() {
+            if (vodRow != null) {
+                boolean vod = isVod();
+                vodRow.setVisibility(vod && controlsShown ? View.VISIBLE : View.GONE);
+                if (vod && !vodDrag) {
+                    long d = player.getDuration(), p = player.getCurrentPosition(), b = player.getBufferedPosition();
+                    vodSeek.setProgress((int) (p * 1000 / d)); vodSeek.setSecondaryProgress((int) (b * 1000 / d));
+                    vodCur.setText(hms(p)); vodDur.setText(hms(d));
+                }
+            }
+            h.postDelayed(this, 500);
+        }
+    };
     private static String mmss(long ms) { long sec = Math.max(0, ms / 1000); return String.format(Locale.ROOT, "%d:%02d", sec / 60, sec % 60); }
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
@@ -335,6 +357,27 @@ public class VideoActivity extends Activity {
         TextView bAudio = pill("🎧 " + s("audioOnly", "Solo audio"), DARK, CYAN, CYAN, v -> audioOnly());
         bottomBar.addView(bAudio); margins(bAudio, dp(8), 0, 0, 0);
         root.addView(bottomBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+
+        /* ---- v46: barra de tiempo (solo películas / episodios con duración) ---- */
+        vodRow = new LinearLayout(this); vodRow.setOrientation(LinearLayout.HORIZONTAL); vodRow.setGravity(Gravity.CENTER_VERTICAL);
+        vodRow.setPadding(dp(16), 0, dp(16), 0);
+        vodCur = text("0:00", 12, Color.WHITE, false); vodDur = text("0:00", 12, Color.WHITE, false);
+        vodSeek = new SeekBar(this); vodSeek.setMax(1000);
+        { int[] bc = NeonBar.colors(barCfg); NeonBar.style(this, vodSeek, bc[0], bc[1]); }
+        vodSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar sb, int p, boolean user) { if (user && player != null && player.getDuration() > 0) vodCur.setText(hms(player.getDuration() * p / 1000)); }
+            public void onStartTrackingTouch(SeekBar sb) { vodDrag = true; h.removeCallbacks(hideControls); }
+            public void onStopTrackingTouch(SeekBar sb) { vodDrag = false; if (isVod()) player.seekTo(player.getDuration() * sb.getProgress() / 1000); scheduleHide(); }
+        });
+        vodRow.addView(vodCur);
+        LinearLayout.LayoutParams vsp = new LinearLayout.LayoutParams(0, dp(36), 1f); vsp.setMargins(dp(6), 0, dp(6), 0);
+        vodRow.addView(vodSeek, vsp);
+        vodRow.addView(vodDur);
+        vodRow.setVisibility(View.GONE);
+        FrameLayout.LayoutParams vrp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        vrp.bottomMargin = dp(62);
+        root.addView(vodRow, vrp);
+        h.post(vodTick);
 
         /* ---- aviso: reconectando / error ---- */
         msgBox = new LinearLayout(this);
@@ -613,6 +656,7 @@ public class VideoActivity extends Activity {
         controlsShown = show && !locked && !inPip;
         int v = controlsShown ? View.VISIBLE : View.GONE;
         topBar.setVisibility(v); centerBar.setVisibility(v); bottomBar.setVisibility(v);
+        if (vodRow != null) vodRow.setVisibility(controlsShown && isVod() ? View.VISIBLE : View.GONE);
         if (controlsShown) scheduleHide();
     }
 

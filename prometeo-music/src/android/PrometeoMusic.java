@@ -292,6 +292,7 @@ public class PrometeoMusic extends CordovaPlugin {
             return true;
         }
         if ("playLocal".equals(action)) {
+            if (edPreview != null) cordova.getActivity().runOnUiThread(new Runnable() { public void run() { if (edPreview != null) edPreview.pause(); } });
             if (tvInline != null) cordova.getActivity().runOnUiThread(new Runnable() { public void run() { if (tvInline != null) tvInline.pause(); } });
             LocalVideoActivity.pending = args.optJSONObject(0);
             Intent i = new Intent(cordova.getActivity(), LocalVideoActivity.class);
@@ -445,6 +446,32 @@ public class PrometeoMusic extends CordovaPlugin {
                             default: cb.error("unknown");
                         }
                     } catch (Throwable e) { cb.error(String.valueOf(e.getMessage())); }
+                }
+            });
+            return true;
+        }
+        /* ---- v46: el video suena dentro del editor de Cortar / Elegir el tramo ---- */
+        if ("edPrev".equals(action)) {
+            final String c = args.optString(0, "");
+            final JSONObject o = args.optJSONObject(1);
+            cordova.getActivity().runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        if ("open".equals(c)) {
+                            Uri u = null;
+                            String us = o == null ? "" : o.optString("uri", "");
+                            if (us.length() > 0) {
+                                Uri x = Uri.parse(us);
+                                if ("content".equals(x.getScheme()) && Library.uriAllowed(cordova.getContext(), x)) u = x;
+                            } else if (o != null && o.has("mid") && videoAccess() != 0) u = Videos.uriOf(o.optLong("mid", -1));
+                            if (u == null) { cb.error("nouri"); return; }
+                            if (tvInline != null) tvInline.pause();
+                            edPrev().open(u, o.optLong("at", 0), o.optJSONObject("rect"));
+                        } else if ("rect".equals(c)) { if (edPreview != null) edPreview.place(o); }
+                        else if ("cmd".equals(c)) { if (edPreview != null && o != null) edPreview.command(o.optString("c", ""), o.optLong("a", -1), o.optLong("b", -1)); }
+                        else if ("close".equals(c)) { if (edPreview != null) { edPreview.release(); edPreview = null; } }
+                        cb.success();
+                    } catch (Exception e) { cb.error(String.valueOf(e.getMessage())); }
                 }
             });
             return true;
@@ -1274,6 +1301,12 @@ public class PrometeoMusic extends CordovaPlugin {
         c.sendPluginResult(r);
     }
 
+    private EdPreview edPreview;
+    private EdPreview edPrev() {
+        if (edPreview == null) edPreview = new EdPreview(cordova.getActivity(), webView.getView(), new EdPreview.Events() { public void send(JSONObject o) { sendTv(o); } });
+        return edPreview;
+    }
+
     private TvInline inline() {
         if (tvInline == null) tvInline = new TvInline(cordova.getActivity(), webView.getView(), new TvInline.Events() { public void send(JSONObject o) { sendTv(o); } });
         return tvInline;
@@ -1285,6 +1318,7 @@ public class PrometeoMusic extends CordovaPlugin {
         super.onPause(multitasking);
         appVisible = false;
         if (tvInline != null) tvInline.pause();
+        if (edPreview != null) edPreview.pause();
     }
     /** TV en "solo audio": sin video y con la calidad más baja (gasta menos datos y batería) */
     private boolean radioAudioOnly = false;
@@ -1922,6 +1956,7 @@ public class PrometeoMusic extends CordovaPlugin {
         radioCallback = null;
         tvCallback = null; VideoActivity.events = null; LocalVideoActivity.events = null; videoCallback = null;
         if (tvInline != null) { tvInline.release(); tvInline = null; }
+        if (edPreview != null) { edPreview.release(); edPreview = null; }
         if (castHelper != null) { castHelper.release(); castHelper = null; }
         castCallback = null;
     }

@@ -16,6 +16,14 @@
 
 ---
 
+## ✨ Novedades de la V46b
+
+- ✂️ **El video suena dentro del editor**: al cortar un video o elegir el tramo para extraer audio, el video se ve y se oye ahí mismo. **▶ Tramo** suena de Inicio a Fin y se para solo, la raya avanza mientras suena y puedes marcar **Inicio aquí / Fin aquí** en el segundo exacto. ⛶ lo abre en pantalla completa.
+- 🎚️ **Barra de tiempo neón** del color de tu skin en los videos y en las películas o episodios de listas M3U. Los canales en vivo siguen sin barra (en vivo no se puede atrasar).
+- 🔄 **Girar el video**: si tu teléfono tiene el giro automático encendido, gira solo como siempre. Si está apagado, al voltear el teléfono aparece 🔄 por un segundo y medio, y gira solo si lo tocas. También está en los controles.
+- 🔥 **Ícono y pantalla de inicio** con el busto completo de Prometeo.
+- 🛡️ Acerca de explica lo del Chromecast de Google y tiene el enlace a la política de privacidad. «Sleep» ya sale en inglés.
+
 ## ✨ Novedades de la V44
 
 - ✂️ **Cortar video**: eliges el tramo arrastrando los bordes o con "Inicio aquí / Fin aquí", lo ves antes de guardar y se guarda como **video nuevo** en Películas/Prometeo. El original no se toca.

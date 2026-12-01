@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <plugin xmlns="http://apache.org/cordova/ns/plugins/1.0"
         xmlns:android="http://schemas.android.com/apk/res/android"
-        id="prometeo-music" version="1.12.3">
+        id="prometeo-music" version="1.13.0">
     <name>Prometeo Music</name>
     <description>Música del teléfono sin copiarla, sesión para el carro, radio y TV con ExoPlayer (AndroidX Media3). Sin recopilar datos.</description>
     <author>Lanchalex</author>
@@ -83,6 +83,8 @@
         <source-file src="src/android/VideoActivity.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/RadioService.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/TvInline.java" target-dir="src/com/prometeo/music" />
+        <source-file src="src/android/EdPreview.java" target-dir="src/com/prometeo/music" />
+        <source-file src="src/android/NeonBar.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/CastHelper.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/CastServer.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/CastOptionsProvider.java" target-dir="src/com/prometeo/music" />

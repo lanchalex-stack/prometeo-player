@@ -61,6 +61,12 @@ import androidx.media3.ui.SubtitleView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import android.view.OrientationEventListener;
+import android.provider.Settings;
+import android.animation.ValueAnimator;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -115,6 +121,23 @@ public class LocalVideoActivity extends Activity {
     private int fxSession = 0;
 
     private static final int CYAN = 0xFF00E5FF, PINK = 0xFFFF4FD8, DARK = 0x8C000000, LINE = 0xFF2C2C2C;
+    /* v46: colores de la barra (los del skin) y 🔄 girar */
+    private JSONObject barCfg;
+    private int barA = CYAN;
+    private OrientationEventListener orient;
+    private boolean userRot = false;          /* el usuario giró con 🔄: ya no gira solo */
+    private int rotWant = -1, rotShown = -1, lastDeg = -1, physOri = -1;   /* physOri: cómo está el teléfono en la mano */
+    private long rotSince = 0;
+    private FrameLayout rotBox; private RotRing rotRing; private ValueAnimator rotAnim;
+    private final Runnable hideRot = new Runnable() { public void run() { hideRotBtn(); } };
+
+    /** aro que se va vaciando alrededor del 🔄 (1,5 s) */
+    private static final class RotRing extends View {
+        float p = 1f; final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG); final RectF r = new RectF();
+        RotRing(Context c, int color, float w) { super(c); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(w); paint.setStrokeCap(Paint.Cap.ROUND); paint.setColor(color); }
+        final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
+        @Override protected void onDraw(Canvas c) { float w = paint.getStrokeWidth() / 2f; r.set(w, w, getWidth() - w, getHeight() - w); track.setStyle(Paint.Style.STROKE); track.setStrokeWidth(paint.getStrokeWidth()); track.setColor(0x55FFFFFF); c.drawArc(r, 0, 360, false, track); c.drawArc(r, -90, 360f * p, false, paint); }
+    }
     private static final int REQ_SUB = 7731;
     private boolean picking = false;
     private static final String PIP_PREV = "com.prometeo.music.LV_PREV", PIP_TOGGLE = "com.prometeo.music.LV_TOGGLE", PIP_NEXT = "com.prometeo.music.LV_NEXT";
@@ -143,15 +166,16 @@ public class LocalVideoActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
-            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            /* v46: en Android 11+ se usa ALWAYS (SHORT_EDGES quedó obsoleto en Android 15) */
+            lp.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30 ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(lp);
         }
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         prefs = Videos.prefs(this);
         subSize = prefs.getInt("subSize", 1); subBg = prefs.getInt("subBg", 1); aspect = prefs.getString("aspect", "fit");
         readIntent();
         if (items.isEmpty()) { finish(); return; }
+        applyRotMode();
         buildUi();
         buildPlayer();
         immersive();
@@ -186,6 +210,7 @@ public class LocalVideoActivity extends Activity {
         idx = Math.max(0, Math.min(o.optInt("i", 0), Math.max(0, items.size() - 1)));
         repeat = o.optBoolean("repeat", false);
         JSONObject st = o.optJSONObject("s"); if (st != null) S = st;
+        if (o.optJSONObject("bar") != null) barCfg = o.optJSONObject("bar");
     }
 
     /* ============================ TEXTOS ============================ */
@@ -290,7 +315,7 @@ public class LocalVideoActivity extends Activity {
         tCur = text("0:00", 12, Color.WHITE, false); tDur = text("0:00", 12, Color.WHITE, false);
         seekBox = new FrameLayout(this);
         seek = new SeekBar(this); seek.setMax(1000);
-        if (Build.VERSION.SDK_INT >= 21) { seek.setProgressTintList(android.content.res.ColorStateList.valueOf(CYAN)); seek.setThumbTintList(android.content.res.ColorStateList.valueOf(CYAN)); }
+        { int[] bc = NeonBar.colors(barCfg); barA = bc[0]; NeonBar.style(this, seek, bc[0], bc[1]); }   /* v46: barra neón del color del skin */
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar sb, int p, boolean user) { if (user && player != null) tCur.setText(mmss(Math.max(0, player.getDuration()) * p / 1000)); }
             public void onStartTrackingTouch(SeekBar sb) { dragging = true; h.removeCallbacks(hideControls); }
@@ -315,6 +340,7 @@ public class LocalVideoActivity extends Activity {
         cAspect = pill("⛶ " + aspectName(aspect), 0, v -> cycleAspect()); chips.addView(cAspect);
         TextView cSub = pill("💬 " + s("subs", "Subtítulos"), CYAN, v -> openSheet()); cSub.setTextColor(CYAN); chips.addView(cSub);
         chips.addView(pill("🔊 " + s("audio", "Audio"), 0, v -> openSheet()));
+        chips.addView(pill("🔄 " + s("rotate", "Girar"), 0, v -> rotateNow()));
         chips.addView(pill("🔒", 0, v -> setLocked(true)));
         if (pipSupported()) chips.addView(pill("⧉ " + s("window", "Ventana"), 0, v -> enterPip()));
         hs.addView(chips);
@@ -328,6 +354,20 @@ public class LocalVideoActivity extends Activity {
         levelText = text("", 15, Color.WHITE, true); levelBox.addView(levelText);
         levelBox.setVisibility(View.GONE);
         root.addView(levelBox, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.START));
+
+        /* ---- v46: 🔄 que aparece 1,5 s al voltear el teléfono (cuando el giro automático está apagado) ---- */
+        rotBox = new FrameLayout(this);
+        TextView rb = text("🔄", 22, Color.WHITE, false); rb.setGravity(Gravity.CENTER);
+        rb.setBackground(round(0xCC1A1A1A, 30, 0xE6FFFFFF));   /* borde blanco: se ve aunque caiga sobre la franja negra */
+        rotBox.addView(rb, new FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER));
+        rotRing = new RotRing(this, barA, dp(3));
+        rotBox.addView(rotRing, new FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER));
+        rotBox.setContentDescription(s("rotate", "Girar"));
+        rotBox.setOnClickListener(v -> { int t = rotShown; hideRotBtn(); if (t >= 0) { userRot = true; setRequestedOrientation(t); } });
+        rotBox.setVisibility(View.GONE);
+        FrameLayout.LayoutParams rp = new FrameLayout.LayoutParams(dp(64), dp(64), Gravity.BOTTOM | Gravity.END);
+        rp.setMargins(0, 0, dp(20), dp(118));
+        root.addView(rotBox, rp);
 
         /* ---- bloqueo ---- */
         lockBtn = btn("🔒", 56, 0x8C000000, CYAN, s("unlock", "Desbloquear pantalla"), v -> toast(s("lockedHint", "Pantalla bloqueada · mantén el candado para desbloquear")));
@@ -616,6 +656,81 @@ public class LocalVideoActivity extends Activity {
     private void clearPos() { It it = cur(); if (it != null && it.cs < 0 && player != null) Videos.savePos(this, it.k, 0, Math.max(0, player.getDuration())); }
 
     /* ============================ CONTROLES ============================ */
+    /* ===================== v46: 🔄 GIRAR ===================== */
+    private boolean autoRotate() {
+        try { return Settings.System.getInt(getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, 0) == 1; } catch (Exception e) { return true; }
+    }
+    /** giro automático del teléfono encendido → gira solo, como siempre; apagado → se queda quieto y aparece 🔄 */
+    private void applyRotMode() {
+        setRequestedOrientation(autoRotate() && !userRot ? ActivityInfo.SCREEN_ORIENTATION_SENSOR : ActivityInfo.SCREEN_ORIENTATION_LOCKED);
+    }
+    @SuppressWarnings("deprecation")
+    private int shownOri() {
+        int r = Build.VERSION.SDK_INT >= 30 && getDisplay() != null ? getDisplay().getRotation() : getWindowManager().getDefaultDisplay().getRotation();
+        switch (r) {
+            case android.view.Surface.ROTATION_90: return ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
+            case android.view.Surface.ROTATION_180: return ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT;
+            case android.view.Surface.ROTATION_270: return ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE;
+            default: return ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+        }
+    }
+    private static int oriFromDeg(int d) {
+        if (d < 0) return -1;
+        if (d >= 315 || d < 45) return ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+        if (d >= 60 && d < 120) return ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE;
+        if (d >= 240 && d < 300) return ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
+        return -1;   /* de cabeza o en medio: no se ofrece */
+    }
+    private void rotListen(boolean on) {
+        if (on) {
+            applyRotMode();
+            if (orient == null) orient = new OrientationEventListener(this) {
+                @Override public void onOrientationChanged(int deg) {
+                    if (deg == ORIENTATION_UNKNOWN) return;
+                    lastDeg = deg;
+                    if (autoRotate() && !userRot) return;            /* gira solo: no hace falta el botón */
+                    if (locked || inPip || sheetOpen()) return;
+                    int want = oriFromDeg(deg);
+                    if (want < 0) { rotWant = -1; return; }
+                    long now = System.currentTimeMillis();
+                    if (want != rotWant) { rotWant = want; rotSince = now; return; }
+                    if (now - rotSince < 400 || want == physOri) return;
+                    /* v46b: solo cuando el teléfono CAMBIA de posición en la mano (no cada vez que la pantalla y la mano
+                       no coinciden: si giraste con el botón de los controles sin mover el teléfono, no vuelve a salir) */
+                    boolean first = physOri < 0;
+                    physOri = want;
+                    if (!first && want != shownOri()) showRotBtn(want);
+                }
+            };
+            if (orient.canDetectOrientation()) orient.enable();
+        } else if (orient != null) orient.disable();
+    }
+    private void showRotBtn(int want) {
+        if (rotBox == null) return;
+        rotShown = want;
+        rotBox.setVisibility(View.VISIBLE); rotBox.bringToFront();
+        if (rotAnim != null) rotAnim.cancel();
+        rotAnim = ValueAnimator.ofFloat(1f, 0f); rotAnim.setDuration(1500);
+        rotAnim.addUpdateListener(a -> { rotRing.p = (float) a.getAnimatedValue(); rotRing.invalidate(); });
+        rotAnim.start();
+        h.removeCallbacks(hideRot); h.postDelayed(hideRot, 1500);
+    }
+    private void hideRotBtn() {
+        h.removeCallbacks(hideRot);
+        if (rotAnim != null) { rotAnim.cancel(); rotAnim = null; }
+        if (rotBox != null) rotBox.setVisibility(View.GONE);
+        rotShown = -1;
+    }
+    /** 🔄 de los controles: vertical ↔ horizontal sin mover el teléfono */
+    private void rotateNow() {
+        int cur = shownOri();
+        boolean land = cur == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE || cur == ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE;
+        userRot = true; hideRotBtn();
+        setRequestedOrientation(land ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                : (lastDeg >= 45 && lastDeg < 135 ? ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+        scheduleHide();
+    }
+
     private void setControls(boolean show) {
         controlsShown = show && !locked && !inPip;
         int v = controlsShown ? View.VISIBLE : View.GONE;
@@ -948,10 +1063,11 @@ public class LocalVideoActivity extends Activity {
 
     /* ============================ CICLO DE VIDA ============================ */
     private boolean wasPlaying = true;
-    @Override protected void onStart() { super.onStart(); if (player != null && wasPlaying) player.play(); }
+    @Override protected void onStart() { super.onStart(); if (player != null && wasPlaying) player.play(); rotListen(true); }
     @Override
     protected void onStop() {
         super.onStop();
+        rotListen(false); hideRotBtn();
         if (isChangingConfigurations()) return;
         savePos();
         if (inPip) { inPip = false; if (player != null) player.pause(); finish(); return; }
