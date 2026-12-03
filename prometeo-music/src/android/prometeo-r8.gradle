@@ -1,0 +1,30 @@
+// v47: 🛠️ R8 (lo que pide Google): quita el código que no se usa y achica la app.
+// Se activa también en la versión de prueba (debug) para que lo que pruebas sea igual a lo que va a Google Play.
+// Reglas: Cordova, sus plugins y todo Prometeo se dejan intactos (Android y Cordova los cargan por su nombre).
+def pmRules = new File(project.layout.buildDirectory.get().asFile, 'prometeo-r8-rules.pro')
+pmRules.parentFile.mkdirs()
+pmRules.text = '''
+-keepattributes SourceFile,LineNumberTable,*Annotation*,Signature,InnerClasses,EnclosingMethod
+-keep class org.apache.cordova.** { *; }
+-keep class * extends org.apache.cordova.CordovaPlugin { *; }
+-keep class com.prometeo.** { *; }
+-keep class androidx.webkit.** { *; }
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+-dontwarn org.checkerframework.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**
+-dontwarn kotlin.**
+-ignorewarnings
+'''
+android {
+    buildTypes {
+        debug {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), pmRules
+        }
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), pmRules
+        }
+    }
+}

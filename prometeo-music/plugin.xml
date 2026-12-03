@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <plugin xmlns="http://apache.org/cordova/ns/plugins/1.0"
         xmlns:android="http://schemas.android.com/apk/res/android"
-        id="prometeo-music" version="1.13.0">
+        id="prometeo-music" version="1.14.0">
     <name>Prometeo Music</name>
     <description>Música del teléfono sin copiarla, sesión para el carro, radio y TV con ExoPlayer (AndroidX Media3). Sin recopilar datos.</description>
     <author>Lanchalex</author>
@@ -78,6 +78,27 @@
             <service android:name="com.prometeo.music.RadioService"
                      android:exported="false"
                      android:foregroundServiceType="mediaPlayback" />
+            <!-- v47: 📱 widgets (solo controles remotos de Prometeo; no recopilan nada) -->
+            <receiver android:name="com.prometeo.music.PrometeoWidgets$Mini" android:exported="true" android:label="Prometeo · Mini">
+                <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+                <meta-data android:name="android.appwidget.provider" android:resource="@xml/pw_mini_info" />
+            </receiver>
+            <receiver android:name="com.prometeo.music.PrometeoWidgets$Big" android:exported="true" android:label="Prometeo · Grande">
+                <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+                <meta-data android:name="android.appwidget.provider" android:resource="@xml/pw_big_info" />
+            </receiver>
+            <receiver android:name="com.prometeo.music.PrometeoWidgets$Radios" android:exported="true" android:label="Prometeo · Mis radios">
+                <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+                <meta-data android:name="android.appwidget.provider" android:resource="@xml/pw_radios_info" />
+            </receiver>
+            <receiver android:name="com.prometeo.music.PrometeoWidgets$Cmd" android:exported="false" />
+            <activity android:name="com.prometeo.music.WidgetConfig"
+                      android:exported="true"
+                      android:excludeFromRecents="true"
+                      android:taskAffinity="com.prometeo.widget"
+                      android:theme="@android:style/Theme.Black.NoTitleBar">
+                <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+            </activity>
         </config-file>
         <source-file src="src/android/PrometeoMusic.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/VideoActivity.java" target-dir="src/com/prometeo/music" />
@@ -98,6 +119,8 @@
         <source-file src="src/android/Subs.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/Edit.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/AutoService.java" target-dir="src/com/prometeo/music" />
+        <source-file src="src/android/PrometeoWidgets.java" target-dir="src/com/prometeo/music" />
+        <source-file src="src/android/WidgetConfig.java" target-dir="src/com/prometeo/music" />
         <!-- v44: jump3r (LAME en Java, LGPL 2.1+) para guardar MP3 -->
         <source-file src="src/android/lame/Mp3Enc.java" target-dir="src/com/prometeo/lame" />
         <source-file src="src/android/lame/mp3/ABRIterationLoop.java" target-dir="src/com/prometeo/lame/mp3" />
@@ -172,8 +195,32 @@
         <source-file src="src/android/lame/mpg/MPGLib.java" target-dir="src/com/prometeo/lame/mpg" />
         <source-file src="src/android/lame/mpg/TabInit.java" target-dir="src/com/prometeo/lame/mpg" />
         <resource-file src="src/android/res/automotive_app_desc.xml" target="res/xml/automotive_app_desc.xml" />
+        <!-- v47: widgets -->
+        <resource-file src="src/android/res/widget/pw_bg_clear.xml" target="res/drawable/pw_bg_clear.xml" />
+        <resource-file src="src/android/res/widget/pw_bg_dark.xml" target="res/drawable/pw_bg_dark.xml" />
+        <resource-file src="src/android/res/widget/pw_bg_light.xml" target="res/drawable/pw_bg_light.xml" />
+        <resource-file src="src/android/res/widget/pw_big.xml" target="res/layout/pw_big.xml" />
+        <resource-file src="src/android/res/widget/pw_big_info.xml" target="res/xml/pw_big_info.xml" />
+        <resource-file src="src/android/res/widget/pw_btn_dark.xml" target="res/drawable/pw_btn_dark.xml" />
+        <resource-file src="src/android/res/widget/pw_btn_light.xml" target="res/drawable/pw_btn_light.xml" />
+        <resource-file src="src/android/res/widget/pw_circle.xml" target="res/drawable/pw_circle.xml" />
+        <resource-file src="src/android/res/widget/pw_ic_next.xml" target="res/drawable/pw_ic_next.xml" />
+        <resource-file src="src/android/res/widget/pw_ic_pause.xml" target="res/drawable/pw_ic_pause.xml" />
+        <resource-file src="src/android/res/widget/pw_ic_play.xml" target="res/drawable/pw_ic_play.xml" />
+        <resource-file src="src/android/res/widget/pw_ic_plus.xml" target="res/drawable/pw_ic_plus.xml" />
+        <resource-file src="src/android/res/widget/pw_ic_prev.xml" target="res/drawable/pw_ic_prev.xml" />
+        <resource-file src="src/android/res/widget/pw_ic_shuffle.xml" target="res/drawable/pw_ic_shuffle.xml" />
+        <resource-file src="src/android/res/widget/pw_ic_star.xml" target="res/drawable/pw_ic_star.xml" />
+        <resource-file src="src/android/res/widget/pw_ic_star_o.xml" target="res/drawable/pw_ic_star_o.xml" />
+        <resource-file src="src/android/res/widget/pw_keep.xml" target="res/raw/pw_keep.xml" />
+        <resource-file src="src/android/res/widget/pw_mini.xml" target="res/layout/pw_mini.xml" />
+        <resource-file src="src/android/res/widget/pw_mini_info.xml" target="res/xml/pw_mini_info.xml" />
+        <resource-file src="src/android/res/widget/pw_radios.xml" target="res/layout/pw_radios.xml" />
+        <resource-file src="src/android/res/widget/pw_radios_info.xml" target="res/xml/pw_radios_info.xml" />
         <!-- ExoPlayer (AndroidX Media3) — © The Android Open Source Project — Apache License 2.0 -->
         <!-- WebViewAssetLoader (para leer la música sin copiarla); Cordova la usa pero no la comparte con los plugins -->
+        <!-- v47: 🛠️ R8 (reduce el código; reglas para no romper Cordova ni Prometeo) -->
+        <framework src="src/android/prometeo-r8.gradle" custom="true" type="gradleReference" />
         <framework src="androidx.webkit:webkit:1.14.0" />
         <framework src="androidx.media3:media3-exoplayer:1.9.4" />
         <framework src="androidx.media3:media3-exoplayer-hls:1.9.4" />

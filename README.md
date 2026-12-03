@@ -16,6 +16,22 @@
 
 ---
 
+## ✨ Novedades de la V47b
+
+- 📱 Si Prometeo está cerrado, el widget lo abre, hace lo que pediste y se esconde solo. Al cerrar Prometeo, los widgets muestran ▶.
+- 🚗 En Android Auto, la radio en vivo ya no muestra barra de tiempo.
+
+## ✨ Novedades de la V47
+
+- 📱 **3 widgets** para la pantalla de inicio: **mini**, **grande** (con barra de tiempo, 🔀 y ⭐) y **Mis radios** (tus emisoras favoritas: tocas una y empieza a sonar). Cada widget puede tener **su propio color** (igual que la app o uno de los 7 skins) y fondo oscuro, transparente o claro.
+- 🔍 **Buscar busca todo**: canciones (nombre, artista y álbum), radios, canales de TV, videos y playlists. Lo que tiene 🔒 candado y los audios privados nunca salen en la búsqueda.
+- 👆 **Mantener presionado** una canción, un video o una emisora abre su menú: reproducir a continuación, ⭐ favoritas, agregar a playlist, compartir, información y más. Los canales de TV (M3U/M3U8) no se comparten ni se copian.
+- ✂️ **Recortar canciones**: eliges el tramo oyéndolo y se guarda como canción nueva (MP3 o M4A). El archivo original nunca se toca. Si marcaste A-B, sale "Guardar este tramo".
+- ⭐ **Canciones favoritas** (lista "⭐ Favoritas" en Playlists).
+- 📂 **Carpetas más fáciles**: botón 📂 en Biblioteca, casillas que se tocan directo, y al desmarcar una carpeta Prometeo pregunta si quitar sus canciones (con Deshacer; no se borra nada del teléfono). Avisa si aparece música en una carpeta nueva.
+- ✉️ Correo de soporte en **Acerca de**: PrometeoPlayerSupport@gmail.com (solo se copia; Prometeo no envía nada).
+- 🛠️ **R8**: la app quita el código que no usa, como pide Google Play.
+
 ## ✨ Novedades de la V46b
 
 - ✂️ **El video suena dentro del editor**: al cortar un video o elegir el tramo para extraer audio, el video se ve y se oye ahí mismo. **▶ Tramo** suena de Inicio a Fin y se para solo, la raya avanza mientras suena y puedes marcar **Inicio aquí / Fin aquí** en el segundo exacto. ⛶ lo abre en pantalla completa.

@@ -115,6 +115,10 @@ module.exports = {
     },
     /* ---- v42: links de canales y emisoras ---- */
     copyText: function (text) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'copyText', [text]); }); },
+    /** v47: lo que suena, para los widgets. Devuelve cuántos widgets hay en la pantalla de inicio */
+    widgetData: function (o) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'widgetData', [o || {}]); }); },
+    /** v47: comparte el archivo de una canción o video. o = {mid, uri, video, mime, name} */
+    shareMedia: function (o) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'shareMedia', [o || {}]); }); },
     shareText: function (text, subject) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'shareText', [text, subject || '']); }); },
     /** prueba un link (solo se conecta y se cierra): {ok, code, ctype, why} */
     probeUrl: function (url) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'probeUrl', [url]); }); },

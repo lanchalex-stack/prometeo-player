@@ -164,6 +164,8 @@ public class PrometeoMusic extends CordovaPlugin {
     /** Radio: deja que la página (https://localhost) reproduzca emisoras que transmiten con http:// */
     @Override
     protected void pluginInitialize() {
+        live = this;   /* v47: los widgets le hablan a esta instancia */
+        try { widgetFromIntent(cordova.getActivity().getIntent()); } catch (Exception ignored) { }
         registerNoisy();
         registerBluetoothWatch();
         registerNetworkWatch();
@@ -269,6 +271,7 @@ public class PrometeoMusic extends CordovaPlugin {
             Uri src;
             String u = j.optString("uri", "");
             if (!u.isEmpty()) { src = Uri.parse(u); if (!Library.uriAllowed(cordova.getContext(), src)) { cb.error("perm"); return true; } }
+            else if (j.has("amid")) src = ContentUris.withAppendedId(collection(), j.optLong("amid", -1));   /* v47: recortar una canción */
             else src = Videos.uriOf(j.optLong("mid", -1));
             String kind = j.optString("kind", "mp3"), name = Edit.clean(j.optString("name", "Prometeo"));
             long a = j.optLong("a", -1), b = j.optLong("b", -1);
@@ -339,7 +342,8 @@ public class PrometeoMusic extends CordovaPlugin {
             final boolean playing = args.optBoolean(0, false);
             /* v44c: mientras toca Android (Android Auto), el estado lo lleva ese reproductor */
             if (autoActive()) { cb.success(); return true; }
-            try { setPlayState(playing, args.optLong(1, 0)); cb.success(); }
+            /* v47b: la radio en vivo no tiene tiempo: sin barra en Android Auto ni en la notificación */
+            try { setPlayState(playing, "radio".equals(args.optString(2, "")) ? -1 : args.optLong(1, 0)); cb.success(); }
             catch (Exception e) { cb.error(String.valueOf(e.getMessage())); }
             /* Música local: el mismo servicio en primer plano que la radio, para que Android no la corte */
             if ("music".equals(args.optString(2, ""))) {
@@ -352,6 +356,8 @@ public class PrometeoMusic extends CordovaPlugin {
             PluginResult r = new PluginResult(PluginResult.Status.NO_RESULT);
             r.setKeepCallback(true);
             cb.sendPluginResult(r);
+            /* v47: ya se puede hablar con la app: los widgets mandan órdenes sin abrirla, y lo que quedó pendiente se hace ahora */
+            mainHandler.postDelayed(new Runnable() { public void run() { flushWidget(); PrometeoWidgets.updateAll(cordova.getContext()); } }, 400);
             return true;
         }
         /* ---- Radio con ExoPlayer ---- */
@@ -463,7 +469,8 @@ public class PrometeoMusic extends CordovaPlugin {
                             if (us.length() > 0) {
                                 Uri x = Uri.parse(us);
                                 if ("content".equals(x.getScheme()) && Library.uriAllowed(cordova.getContext(), x)) u = x;
-                            } else if (o != null && o.has("mid") && videoAccess() != 0) u = Videos.uriOf(o.optLong("mid", -1));
+                            } else if (o != null && o.has("amid")) u = ContentUris.withAppendedId(collection(), o.optLong("amid", -1));   /* v47: canción */
+                            else if (o != null && o.has("mid") && videoAccess() != 0) u = Videos.uriOf(o.optLong("mid", -1));
                             if (u == null) { cb.error("nouri"); return; }
                             if (tvInline != null) tvInline.pause();
                             edPrev().open(u, o.optLong("at", 0), o.optJSONObject("rect"));
@@ -726,6 +733,36 @@ public class PrometeoMusic extends CordovaPlugin {
                 if (!subject.isEmpty()) s.putExtra(Intent.EXTRA_SUBJECT, subject);
                 Intent ch = Intent.createChooser(s, subject.isEmpty() ? null : subject);
                 ch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                cordova.getActivity().startActivity(ch);
+                cb.success();
+            } catch (Exception e) { cb.error(String.valueOf(e.getMessage())); }
+            return true;
+        }
+        /* ---- v47: compartir el archivo de una canción o un video con el menú de Android (la persona elige a dónde) ---- */
+        if ("widgetData".equals(action)) {
+            final JSONObject o = args.optJSONObject(0);
+            cordova.getThreadPool().execute(new Runnable() { public void run() {
+                try { cb.success(PrometeoWidgets.save(cordova.getContext(), o)); } catch (Exception e) { cb.error(String.valueOf(e.getMessage())); }
+            } });
+            return true;
+        }
+        if ("shareMedia".equals(action)) {
+            try {
+                JSONObject q = args.optJSONObject(0); if (q == null) q = new JSONObject();
+                boolean video = q.optBoolean("video", false);
+                String us = q.optString("uri", ""); long mid = q.optLong("mid", -1);
+                Uri u;
+                if (us.startsWith("content://")) u = Uri.parse(us);
+                else if (mid >= 0) u = video ? Videos.uriOf(mid) : ContentUris.withAppendedId(collection(), mid);
+                else { cb.error("noFile"); return true; }
+                String mime = q.optString("mime", ""); if (mime.isEmpty() || mime.indexOf('/') < 0) mime = video ? "video/*" : "audio/*";
+                Intent s = new Intent(Intent.ACTION_SEND);
+                s.setType(mime);
+                s.putExtra(Intent.EXTRA_STREAM, u);
+                s.setClipData(android.content.ClipData.newRawUri(q.optString("name", ""), u));
+                s.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent ch = Intent.createChooser(s, null);
+                ch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 cordova.getActivity().startActivity(ch);
                 cb.success();
             } catch (Exception e) { cb.error(String.valueOf(e.getMessage())); }
@@ -1249,6 +1286,8 @@ public class PrometeoMusic extends CordovaPlugin {
         if (!s.isActive()) s.setActive(true);
         if (isMusic) {
             musicTitle = title; musicArtist = artist;
+            final Bitmap wc = musicArt; final Context wctx = cordova.getContext();
+            cordova.getThreadPool().execute(new Runnable() { public void run() { PrometeoWidgets.setCover(wctx, wc); PrometeoWidgets.updateAll(wctx); } });   /* v47: portada para los widgets */
             final Bitmap a = musicArt;
             cordova.getActivity().runOnUiThread(new Runnable() { public void run() {
                 if (!RadioService.music) return;
@@ -1263,12 +1302,12 @@ public class PrometeoMusic extends CordovaPlugin {
         sessionPlaying = playing;
         long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
                 | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS
-                | PlaybackState.ACTION_SEEK_TO | PlaybackState.ACTION_STOP
+                | (positionMs < 0 ? 0 : PlaybackState.ACTION_SEEK_TO) | PlaybackState.ACTION_STOP
                 | PlaybackState.ACTION_PLAY_FROM_MEDIA_ID | PlaybackState.ACTION_PLAY_FROM_SEARCH;
         PlaybackState st = new PlaybackState.Builder()
                 .setActions(actions)
                 .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
-                        Math.max(0, positionMs), playing ? 1f : 0f, SystemClock.elapsedRealtime())
+                        positionMs < 0 ? PlaybackState.PLAYBACK_POSITION_UNKNOWN : positionMs, playing ? 1f : 0f, SystemClock.elapsedRealtime())
                 .build();
         MediaSession s = session();
         s.setPlaybackState(st);
@@ -1935,8 +1974,66 @@ public class PrometeoMusic extends CordovaPlugin {
         throw new Exception("too many redirects");
     }
 
+    /* ================= v47: 📱 WIDGETS ================= */
+    static volatile PrometeoMusic live;
+    private String pendingW, pendingA;
+    private boolean hideAfter;   /* v47b: si el widget tuvo que abrir Prometeo, se vuelve a esconder solo */
+    static boolean alive() { PrometeoMusic p = live; return p != null && p.controlsCallback != null; }
+
+    /** Orden de un widget con Prometeo abierto (aunque esté escondido). false = hay que abrir la app */
+    static boolean widgetCmd(final String c, final String a) {
+        final PrometeoMusic p = live;
+        if (p == null || p.controlsCallback == null) return false;
+        p.mainHandler.post(new Runnable() { public void run() { p.widget(c, a); } });
+        return true;
+    }
+
+    private void widget(String c, String a) {
+        if ("prev".equals(c) || "next".equals(c)) { sendControl(c, -1); return; }
+        if ("pp".equals(c) && autoActive()) { sendControl(sessionPlaying ? "pause" : "play", -1); return; }
+        sendWidget(c, a);
+    }
+
+    private void sendWidget(String c, String a) {
+        CallbackContext cb = controlsCallback;
+        if (cb == null) { pendingW = c; pendingA = a; return; }
+        try {
+            JSONObject o = new JSONObject(); o.put("action", "widget"); o.put("w", c); o.put("id", a == null ? "" : a);
+            PluginResult r = new PluginResult(PluginResult.Status.OK, o); r.setKeepCallback(true); cb.sendPluginResult(r);
+        } catch (JSONException ignored) { }
+    }
+
+    private void flushWidget() {
+        if (pendingW == null) return;
+        String c = pendingW, a = pendingA; pendingW = null; pendingA = null;
+        if ("prev".equals(c) || "next".equals(c)) c = "pp";   /* recién abierta: que empiece a sonar */
+        sendWidget(c, a);
+        if (hideAfter) {
+            hideAfter = false;
+            mainHandler.postDelayed(new Runnable() { public void run() {
+                try { cordova.getActivity().moveTaskToBack(true); } catch (Exception ignored) { }
+            } }, 1500);
+        }
+    }
+
+    private void widgetFromIntent(Intent i) {
+        if (i == null || !i.hasExtra("pwC")) return;
+        String c = i.getStringExtra("pwC"), a = i.getStringExtra("pwA");
+        i.removeExtra("pwC"); i.removeExtra("pwA");
+        if (c == null) return;
+        pendingW = c; pendingA = a; hideAfter = true;
+        if (controlsCallback != null) mainHandler.postDelayed(new Runnable() { public void run() { flushWidget(); } }, 300);
+    }
+
+    @Override
+    public void onNewIntent(Intent intent) {
+        try { widgetFromIntent(intent); } catch (Exception ignored) { }
+    }
+
     @Override
     public void onDestroy() {
+        if (live == this) live = null;
+        try { PrometeoWidgets.stopped(cordova.getContext()); } catch (Exception ignored) { }   /* v47b: con la app cerrada no suena nada: ▶ en los widgets, y sus botones la abren */
         /* v44: la sesión no se destruye (la comparte Android Auto); queda avisando "Abre Prometeo" */
         if (session != null) { session.setActive(false); AutoService.appAlive = false; AutoService.idle(cordova.getContext()); session = null; }
         radioWanted = false; cancelRetry(); unregisterNetworkWatch(); unregisterVolumeWatch();

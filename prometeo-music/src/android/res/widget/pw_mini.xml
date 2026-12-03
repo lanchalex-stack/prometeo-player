@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/pw_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:padding="10dp" android:background="@drawable/pw_bg_dark">
+<ImageView android:id="@+id/pw_cover" android:layout_width="48dp" android:layout_height="48dp" android:scaleType="centerCrop" android:src="@mipmap/ic_launcher"/>
+<LinearLayout android:id="@+id/pw_text" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="10dp" android:layout_marginEnd="6dp" android:orientation="vertical">
+<TextView android:id="@+id/pw_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textSize="15sp" android:textColor="#FFFFFFFF" android:text="Prometeo Player" android:textStyle="bold"/>
+<TextView android:id="@+id/pw_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textSize="12sp" android:text="▶" android:textColor="#B3FFFFFF"/>
+</LinearLayout>
+<ImageView android:id="@+id/pw_prev" android:layout_width="40dp" android:layout_height="40dp" android:padding="11dp" android:background="@drawable/pw_btn_dark" android:src="@drawable/pw_ic_prev" android:scaleType="fitCenter"/>
+<FrameLayout android:layout_width="6dp" android:layout_height="1dp"/>
+<FrameLayout android:id="@+id/pw_pp" android:layout_width="48dp" android:layout_height="48dp"><ImageView android:id="@+id/pw_pp_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/pw_circle" android:tint="#FF00E5FF"/><ImageView android:id="@+id/pw_pp_ic" android:tint="#FF000000" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="13dp" android:src="@drawable/pw_ic_play"/></FrameLayout>
+<FrameLayout android:layout_width="6dp" android:layout_height="1dp"/>
+<ImageView android:id="@+id/pw_next" android:layout_width="40dp" android:layout_height="40dp" android:padding="11dp" android:background="@drawable/pw_btn_dark" android:src="@drawable/pw_ic_next" android:scaleType="fitCenter"/>
+</LinearLayout>
