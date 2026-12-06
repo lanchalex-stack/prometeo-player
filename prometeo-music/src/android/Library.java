@@ -194,7 +194,9 @@ final class Library {
     }
 
     /** Todas las canciones dentro de una carpeta permitida (por ejemplo, una memoria USB): [{uri, name, size, mime, folder}] */
-    static JSONArray listTree(Context ctx, Uri tree) throws JSONException {
+    static JSONArray listTree(Context ctx, Uri tree) throws JSONException { return listTree(ctx, tree, false); }
+    /** v48c: withLyr = también anota las letras (.lrc/.txt) para contar «Con letra» en 📁 Una carpeta como playlist */
+    static JSONArray listTree(Context ctx, Uri tree, boolean withLyr) throws JSONException {
         JSONArray out = new JSONArray();
         ContentResolver cr = ctx.getContentResolver();
         ArrayDeque<String[]> q = new ArrayDeque<String[]>();
@@ -222,6 +224,12 @@ final class Library {
                         o.put("mime", mime == null ? "" : mime);
                         o.put("folder", cur[1]);
                         o.put("video", true);
+                        out.put(o);
+                    } else if (withLyr && (name.toLowerCase(java.util.Locale.ROOT).endsWith(".lrc") || name.toLowerCase(java.util.Locale.ROOT).endsWith(".txt"))) {
+                        JSONObject o = new JSONObject();
+                        o.put("name", name);
+                        o.put("folder", cur[1]);
+                        o.put("lyr", true);
                         out.put(o);
                     } else if ((mime != null && mime.startsWith("audio/")) || isAudioName(name)) {
                         JSONObject o = new JSONObject();

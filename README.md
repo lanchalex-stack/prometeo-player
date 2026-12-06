@@ -16,6 +16,17 @@
 
 ---
 
+## ✨ Novedades de la V48d
+
+- 🎤 **Modo karaoke**: quita la voz de la canción en vivo (Poca o Casi toda) y, desde ✂️ Recortar, guarda una versión sin voz. Con 📝 **letras** (.lrc o .txt) que avanzan con la canción y **letra grande** a pantalla completa para cantar.
+- 📚 **Modo audiolibro y podcast**: sigue donde quedaste, ⏪ 15 s / ⏩ 30 s, velocidad sin que la voz se ponga aguda, y al terminar pasa al siguiente capítulo.
+- 🔥 **Lo más escuchado** y 🕘 **Recientes** en Playlists (solo los ves tú).
+- 🎚️ **Volumen parejo** entre canciones y 🌊 **fundido** suave al pasar de una a otra.
+- ☑ **Seleccionar varias** canciones en la Biblioteca y en la Cola de «Ahora»: reproducir, poner a continuación, playlist, favoritas, compartir o quitar, siempre con DESHACER.
+- 📁 **Una carpeta como playlist**: eliges una carpeta (del teléfono o de tu USB/SD) y queda como playlist con su nombre, sin repetir canciones. Si después copias música nueva ahí, Prometeo te pregunta antes de agregarla.
+- 💾 Botón de tu **tarjeta SD / memoria USB** en la Biblioteca, y lo que quitas vuelve si lo eliges de nuevo (♻️). 🔒 **Audios privados por carpeta** (WhatsApp, Telegram, grabaciones…), todos apagados de entrada.
+- 🚗 **Android Auto** aunque Prometeo esté cerrado: pestañas Inicio · Música · Listas · Radio, portadas, «● En vivo», ⭐ emisoras favoritas y «Seguir donde quedaste» (la radio en vivo o la canción en su segundo). Al conectar el carro, Prometeo no suena solo: tú le das ▶.
+
 ## ✨ Novedades de la V47b
 
 - 📱 Si Prometeo está cerrado, el widget lo abre, hace lo que pediste y se esconde solo. Al cerrar Prometeo, los widgets muestran ▶.

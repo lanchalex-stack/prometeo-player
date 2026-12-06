@@ -103,7 +103,7 @@ module.exports = {
     /** permitir una carpeta o memoria USB (vol = nombre de la memoria): devuelve el permiso (tree) */
     pickTree: function (vol) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'pickTree', [vol || '']); }); },
     /** canciones dentro de una carpeta permitida: [{uri, name, size, mime, folder}] */
-    listTree: function (tree) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'listTree', [tree]); }); },
+    listTree: function (tree, withLyr) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'listTree', [tree, !!withLyr]); }); },
     releaseUri: function (uri) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'releaseUri', [uri]); }); },
     /** dirección para reproducir una canción elegida con el selector */
     uriUrl: function (uri) { var b = btoa(unescape(encodeURIComponent(uri))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return '/__prometeo_uri__/' + b + '/a'; },
@@ -118,6 +118,8 @@ module.exports = {
     /** v47: lo que suena, para los widgets. Devuelve cuántos widgets hay en la pantalla de inicio */
     widgetData: function (o) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'widgetData', [o || {}]); }); },
     /** v47: comparte el archivo de una canción o video. o = {mid, uri, video, mime, name} */
+    /** v48b: compartir varias canciones [{mid|uri, name}] (máx. 10) */
+    shareMany: function (L) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'shareMany', [L || []]); }); },
     shareMedia: function (o) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'shareMedia', [o || {}]); }); },
     shareText: function (text, subject) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'shareText', [text, subject || '']); }); },
     /** prueba un link (solo se conecta y se cierra): {ok, code, ctype, why} */
@@ -126,6 +128,13 @@ module.exports = {
     /** fn({type:'progress', p} | {type:'done', uri, name, kind, mid} | {type:'error', msg}) */
     onEditEvents: function (fn) { exec(function (ev) { if (ev && fn) fn(ev); }, function () {}, 'PrometeoMusic', 'editEvents', []); },
     /** "Nombre_001" libre (video = true busca en Películas) */
+    /** v48b: la app ya suena tras abrirla con el carro tocando: apaga el del carro y dice su segundo ({pos}) */
+    carHint: function (o) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'carHint', [o || {}]); }); },
+    autoTakeover: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'autoTakeover', []); }); },
+    /** v48: 📝 letra del mismo nombre en la misma carpeta: {text, kind:'lrc'|'txt'} o {} */
+    lyricsFind: function (o) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'lyricsFind', [o || {}]); }); },
+    /** v48: 🎤 pantalla encendida (true/false) */
+    keepScreen: function (on) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'keepScreen', [!!on]); }); },
     editNextName: function (base, video) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'editNextName', [base || 'Prometeo', !!video]); }); },
     /** job = {kind:'cut'|'mp3'|'m4a', mid | uri, a(ms), b(ms), name} */
     editStart: function (job) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'editStart', [job]); }); },

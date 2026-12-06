@@ -278,7 +278,26 @@ public class PrometeoMusic extends CordovaPlugin {
             Edit.Ev ev = new Edit.Ev() { public void ev(JSONObject o) { sendEdit(o); } };
             if ("cut".equals(kind)) Edit.transform(cordova.getContext(), src, a, b, name, false, ev);
             else if ("m4a".equals(kind)) Edit.transform(cordova.getContext(), src, a, b, name, true, ev);
-            else Edit.mp3(cordova.getContext(), src, a, b, name, ev);
+            else Edit.mp3(cordova.getContext(), src, a, b, name, j.optBoolean("karaoke", false), ev);   /* v48: 🎤 karaoke siempre en MP3 */
+            cb.success();
+            return true;
+        }
+        /* ---- v48: 📝 letra con el mismo nombre en la misma carpeta (.lrc o .txt). Nunca internet. ---- */
+        if ("lyricsFind".equals(action)) {
+            final JSONObject j = args.optJSONObject(0);
+            cordova.getThreadPool().execute(new Runnable() { public void run() {
+                try { JSONObject r = Lyrics.find(cordova.getContext(), j); if (r == null) cb.success(new JSONObject()); else cb.success(r); }
+                catch (Exception e) { cb.success(new JSONObject()); }
+            } });
+            return true;
+        }
+        /* ---- v48: pantalla encendida mientras se canta ---- */
+        if ("keepScreen".equals(action)) {
+            final boolean on = args.optBoolean(0, false);
+            cordova.getActivity().runOnUiThread(new Runnable() { public void run() {
+                if (on) cordova.getActivity().getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else cordova.getActivity().getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            } });
             cb.success();
             return true;
         }
@@ -331,6 +350,9 @@ public class PrometeoMusic extends CordovaPlugin {
         /* ---- Sesión multimedia: lo que ve el carro por Bluetooth (y los botones del volante) ---- */
         if ("nowPlaying".equals(action)) {
             final JSONObject o = args.optJSONObject(0);
+            /* v48: con Prometeo recién abierto mientras el carro toca solo (AutoPlayer), lo que la app manda antes del relevo es viejo */
+            /* v48b: mientras toca el carro solo (AutoPlayer), lo que manda la app se ignora: el relevo es con "autoTakeover" */
+            if (AutoPlayer.active()) { cb.success(); return true; }
             /* v44c: la app volvió a tocar música o radio por su cuenta → se apaga el reproductor de Android Auto */
             if (o != null && autoActive()) cordova.getActivity().runOnUiThread(new Runnable() { public void run() { autoStop(); } });
             cordova.getThreadPool().execute(new Runnable() {
@@ -338,10 +360,38 @@ public class PrometeoMusic extends CordovaPlugin {
             });
             return true;
         }
+        /* v48c: la app le cuenta al carro qué suena y qué viene (por si cierras la app con el carro conectado) */
+        if ("carHint".equals(action)) {
+            webHint = args.optJSONObject(0);
+            /* v48c: «Seguir donde quedaste» en el carro = lo último que sonó en la app (emisora o canción) */
+            try {
+                JSONObject h = webHint; android.content.SharedPreferences.Editor ed = cordova.getContext().getSharedPreferences("prometeo_auto", Context.MODE_PRIVATE).edit();
+                long now = System.currentTimeMillis();
+                if (h != null && h.optString("r", "").length() > 0) { ed.putString("radio", h.optString("r")).putLong("radio_at", now).apply(); AutoService.resumeChanged(); }
+                else if (h != null && h.optJSONArray("ids") != null && h.optJSONArray("ids").length() > 0) {
+                    String id = h.optJSONArray("ids").optString(0);
+                    android.content.SharedPreferences sp = cordova.getContext().getSharedPreferences("prometeo_auto", Context.MODE_PRIVATE);
+                    if (!id.equals(sp.getString("id", null)) || sp.getLong("at", 0) < sp.getLong("radio_at", 0)) {
+                        ed.putString("id", id).putString("cx", h.optString("cx", "lib")).putLong("pos", 0).putLong("at", now).apply(); AutoService.resumeChanged();
+                    }
+                }
+            } catch (Exception ignored) { }
+            cb.success(); return true;
+        }
         if ("playState".equals(action)) {
             final boolean playing = args.optBoolean(0, false);
+            if ("music".equals(args.optString(2, "")) || "radio".equals(args.optString(2, ""))) { webPlaying = playing; webPos = args.optLong(1, 0); webAt = SystemClock.elapsedRealtime(); webKind = args.optString(2, ""); }
+            /* v48c: el segundo de la canción de la app (para «Seguir donde quedaste» del carro) */
+            if ("music".equals(args.optString(2, "")) && !AutoPlayer.active() && !autoActive()) {
+                try { android.content.SharedPreferences sp = cordova.getContext().getSharedPreferences("prometeo_auto", Context.MODE_PRIVATE);
+                    if (sp.getLong("at", 0) >= sp.getLong("radio_at", 0)) sp.edit().putLong("pos", Math.max(0, args.optLong(1, 0))).putLong("at", System.currentTimeMillis()).apply(); } catch (Exception ignored) { }
+            }
             /* v44c: mientras toca Android (Android Auto), el estado lo lleva ese reproductor */
             if (autoActive()) { cb.success(); return true; }
+            if (AutoPlayer.active()) {   /* v48b: el carro toca solo hasta que la app YA suena ("autoTakeover") */
+                if (playing && autoHanded) mainHandler.postDelayed(takeoverSafety, 4000);   /* por si la app no avisa: nunca dos sonando */
+                cb.success(); return true;
+            }
             /* v47b: la radio en vivo no tiene tiempo: sin barra en Android Auto ni en la notificación */
             try { setPlayState(playing, "radio".equals(args.optString(2, "")) ? -1 : args.optLong(1, 0)); cb.success(); }
             catch (Exception e) { cb.error(String.valueOf(e.getMessage())); }
@@ -358,6 +408,14 @@ public class PrometeoMusic extends CordovaPlugin {
             cb.sendPluginResult(r);
             /* v47: ya se puede hablar con la app: los widgets mandan órdenes sin abrirla, y lo que quedó pendiente se hace ahora */
             mainHandler.postDelayed(new Runnable() { public void run() { flushWidget(); PrometeoWidgets.updateAll(cordova.getContext()); } }, 400);
+            /* v48: el carro estaba tocando con Prometeo cerrado → la app sigue desde el mismo segundo */
+            mainHandler.postDelayed(new Runnable() { public void run() {
+                JSONObject h = AutoPlayer.handoff();
+                CallbackContext c = controlsCallback;
+                if (h == null || c == null) return;
+                autoHanded = true;
+                PluginResult r = new PluginResult(PluginResult.Status.OK, h); r.setKeepCallback(true); c.sendPluginResult(r);
+            } }, 600);
             return true;
         }
         /* ---- Radio con ExoPlayer ---- */
@@ -368,9 +426,20 @@ public class PrometeoMusic extends CordovaPlugin {
             cb.sendPluginResult(r);
             return true;
         }
-        if ("autoStop".equals(action)) { cordova.getActivity().runOnUiThread(new Runnable() { public void run() { autoStop(); } }); cb.success(); return true; }
+        /* v48b: la app ya suena (abierta con el carro tocando): se apaga el del carro y se le dice en qué segundo iba */
+        if ("autoTakeover".equals(action)) {
+            cordova.getActivity().runOnUiThread(new Runnable() { public void run() {
+                JSONObject r = new JSONObject();
+                try { if (AutoPlayer.active()) { r.put("pos", AutoPlayer.position()); AutoPlayer.release(); } } catch (Exception ignored) { }
+                autoHanded = false; mainHandler.removeCallbacks(takeoverSafety);
+                cb.success(r);
+            } });
+            return true;
+        }
+        if ("autoStop".equals(action)) { autoHanded = false; cordova.getActivity().runOnUiThread(new Runnable() { public void run() { autoStop(); AutoPlayer.release(); } }); cb.success(); return true; }
         if ("radioPlay".equals(action)) {
             if (autoActive()) cordova.getActivity().runOnUiThread(new Runnable() { public void run() { autoStop(); } });
+            autoHanded = false; AutoPlayer.release();   /* v48: la app toca la radio: el carro deja de tocar solo */
             final String url = args.optString(0, "");
             final String name = args.optString(1, "");
             final boolean tv = "tv".equals(args.optString(2, ""));
@@ -680,12 +749,13 @@ public class PrometeoMusic extends CordovaPlugin {
         }
         if ("listTree".equals(action)) {
             final String tree = args.optString(0, "");
+            final boolean withLyr = args.optBoolean(1, false);   /* v48c */
             cordova.getThreadPool().execute(new Runnable() {
                 public void run() {
                     try {
                         Uri u = Uri.parse(tree);
                         if (!Library.uriAllowed(cordova.getContext(), u)) { cb.error("notallowed"); return; }
-                        cb.success(Library.listTree(cordova.getContext(), u));
+                        cb.success(Library.listTree(cordova.getContext(), u, withLyr));
                     } catch (Exception e) { cb.error(String.valueOf(e.getMessage())); }
                 }
             });
@@ -762,6 +832,33 @@ public class PrometeoMusic extends CordovaPlugin {
                 s.setClipData(android.content.ClipData.newRawUri(q.optString("name", ""), u));
                 s.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 Intent ch = Intent.createChooser(s, null);
+                ch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                cordova.getActivity().startActivity(ch);
+                cb.success();
+            } catch (Exception e) { cb.error(String.valueOf(e.getMessage())); }
+            return true;
+        }
+        /* ---- v48b: compartir VARIAS canciones a la vez (selección de la Biblioteca; nunca privados ni IPTV) ---- */
+        if ("shareMany".equals(action)) {
+            try {
+                JSONArray L = args.optJSONArray(0); if (L == null || L.length() == 0) { cb.error("noFile"); return true; }
+                java.util.ArrayList<Uri> us = new java.util.ArrayList<>();
+                android.content.ClipData clip = null;
+                for (int i = 0; i < L.length() && i < 10; i++) {
+                    JSONObject q = L.optJSONObject(i); if (q == null) continue;
+                    String su = q.optString("uri", ""); long mid = q.optLong("mid", -1);
+                    Uri u = su.startsWith("content://") ? Uri.parse(su) : (mid >= 0 ? ContentUris.withAppendedId(collection(), mid) : null);
+                    if (u == null) continue;
+                    us.add(u);
+                    if (clip == null) clip = android.content.ClipData.newRawUri(q.optString("name", ""), u); else clip.addItem(new android.content.ClipData.Item(u));
+                }
+                if (us.isEmpty()) { cb.error("noFile"); return true; }
+                Intent s2 = new Intent(us.size() == 1 ? Intent.ACTION_SEND : Intent.ACTION_SEND_MULTIPLE);
+                s2.setType("audio/*");
+                if (us.size() == 1) s2.putExtra(Intent.EXTRA_STREAM, us.get(0)); else s2.putParcelableArrayListExtra(Intent.EXTRA_STREAM, us);
+                s2.setClipData(clip);
+                s2.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent ch = Intent.createChooser(s2, null);
                 ch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 cordova.getActivity().startActivity(ch);
                 cb.success();
@@ -1124,6 +1221,8 @@ public class PrometeoMusic extends CordovaPlugin {
     /** v45: avisa a la app qué memoria cambió y cómo ("ejecting", "unmounted", "removed"…) para soltar sus archivos enseguida */
     private void volChanged(String name, String state) {
         if (state != null && !android.os.Environment.MEDIA_MOUNTED.equals(state)) Videos.frameRelease();
+        /* v48d: «Seguir donde quedaste» del carro se revisa otra vez (la memoria se conectó o se quitó) */
+        try { AutoService.resumeChanged(); new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(AutoService::resumeChanged, 4000); } catch (Exception ignored) { }
         CallbackContext c = volCallback; if (c == null) return;
         try {
             JSONObject o = new JSONObject(); o.put("type", "volumes");
@@ -1176,6 +1275,8 @@ public class PrometeoMusic extends CordovaPlugin {
         session.setCallback(new MediaSession.Callback() {
             @Override public void onPlay() {
                 if (justConnectedBluetooth()) return;
+                /* v48b: el "play" que manda Android Auto al conectarse (por cable o inalámbrico) tampoco cuenta si estaba en pausa */
+                if (!sessionPlaying && AutoService.carJustConnected()) return;
                 /* Solo se marca si Prometeo estaba en pausa: si ya sonaba (p. ej. subiste al carro escuchando), no se toca */
                 lastRemotePlayAt = sessionPlaying ? 0 : SystemClock.elapsedRealtime();
                 sendControl("play", -1);
@@ -1188,11 +1289,17 @@ public class PrometeoMusic extends CordovaPlugin {
             /* v44: 🚗 Android Auto: tocar una canción, lista o radio en la pantalla del carro, o buscar por voz */
             @Override public void onPlayFromMediaId(String id, android.os.Bundle extras) {
                 /* v44c: con Prometeo escondido, Android toca la canción directamente (la parte web no puede arrancar sonido nuevo) */
+                if (id != null && id.startsWith("info:")) { AutoPlayer.play(id, true); return; }   /* v48: avisos (sin emisoras, etc.) */
                 if (!appVisible && autoPlayNative(id)) return;
                 if (id != null && id.startsWith("r:")) autoStop();
                 sendControlStr("playId", "id", id);
             }
-            @Override public void onPlayFromSearch(String q, android.os.Bundle extras) { sendControlStr("search", "q", q == null ? "" : q); }
+            /* v48: «Ok Google, pon X en Prometeo»: se busca solo dentro de lo tuyo (también con la app escondida) */
+            @Override public void onPlayFromSearch(String q, android.os.Bundle extras) {
+                String id = AutoService.voice(cordova.getContext(), q);
+                if (id == null) { AutoService.err(AutoService.lab(AutoService.catalog(cordova.getContext()), "notFound", "No encontré eso en tu Prometeo")); return; }
+                onPlayFromMediaId(id, extras);
+            }
         }, new Handler(Looper.getMainLooper()));
         return session;
     }
@@ -1215,6 +1322,8 @@ public class PrometeoMusic extends CordovaPlugin {
     private void sendControl(String what, long pos) {
         /* v44c: si la canción la está tocando Android (Android Auto), los botones van directo a ese reproductor */
         if (autoActive() && autoCmd(what, pos)) return;
+        /* v48: el carro tocaba solo (Prometeo cerrado) y la app aún no toma el relevo */
+        if (AutoPlayer.active()) { if ("seek".equals(what)) AutoPlayer.seek(pos); else AutoPlayer.cmd(what); return; }
         CallbackContext cb = controlsCallback;
         if (cb == null) return;
         try {
@@ -1256,6 +1365,14 @@ public class PrometeoMusic extends CordovaPlugin {
         b.putString(MediaMetadata.METADATA_KEY_TITLE, title);
         b.putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, title);
         String artist = o.optString("artist", "");
+        /* v48: 📻 "Prometeo · Radio · ● En vivo" solo con la radio sonando (en pausa no) */
+        if (isMusic) { radioMeta = null; AutoService.setLive(null, false); }
+        else {
+            radioMeta = o; radioLiveShown = sessionPlaying;
+            String lv = o.optString("live", "");
+            if (sessionPlaying && !lv.isEmpty()) artist = artist.isEmpty() ? lv : artist + " · " + lv;
+            if (o.optString("rid", "").length() > 0) AutoService.setLive(o.optString("rid"), sessionPlaying);
+        }
         if (!artist.isEmpty()) {
             b.putString(MediaMetadata.METADATA_KEY_ARTIST, artist);
             b.putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, artist);
@@ -1298,8 +1415,14 @@ public class PrometeoMusic extends CordovaPlugin {
     }
     private volatile Bitmap musicArt;
 
+    private volatile JSONObject radioMeta;
+    private volatile boolean radioLiveShown = false;
+
     private void setPlayState(boolean playing, long positionMs) {
         sessionPlaying = playing;
+        /* v48: la radio pasó de sonar a pausa (o al revés, también al reconectar): cambia "● En vivo" */
+        JSONObject rm = radioMeta;
+        if (rm != null && positionMs < 0 && playing != radioLiveShown) { try { setNowPlaying(rm); } catch (Exception ignored) { } }
         long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
                 | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS
                 | (positionMs < 0 ? 0 : PlaybackState.ACTION_SEEK_TO) | PlaybackState.ACTION_STOP
@@ -1428,11 +1551,16 @@ public class PrometeoMusic extends CordovaPlugin {
        Entonces la canción elegida en el carro la toca este reproductor, con la lista que mandó la app (catálogo).
        Al volver a Prometeo, la app sigue la misma canción desde el mismo segundo y este reproductor se apaga. */
     private volatile boolean appVisible = true;
+    /* v48c: lo último que tocaba la parte web (para seguir en el carro si se cierra la app) */
+    private volatile JSONObject webHint = null; private volatile boolean webPlaying = false; private volatile long webPos = 0, webAt = 0; private volatile String webKind = "";
     private ExoPlayer song;
     private int songFx = 0, autoErrors = 0;
+    private Player.Listener songListener;
     private JSONArray autoQ;
     private int autoI = -1;
-    private String autoSrc = "lib";
+    private String autoSrc = "lib", autoCx = "lib";
+    private volatile boolean autoHanded = false;
+    private final Runnable takeoverSafety = new Runnable() { public void run() { if (autoHanded && AutoPlayer.active()) { AutoPlayer.release(); autoHanded = false; } } };   /* v48: ya se le pasó a la app lo que tocaba el carro solo */
 
     @Override
     public void onResume(boolean multitasking) {
@@ -1458,32 +1586,18 @@ public class PrometeoMusic extends CordovaPlugin {
     /** El carro eligió algo con Prometeo escondido. Devuelve false si lo debe hacer la app (radio, o canción sin archivo) */
     private boolean autoPlayNative(String id) {
         if (id == null || id.startsWith("r:")) return false;
-        JSONObject c = AutoService.catalog(cordova.getContext());
-        if (c == null) return false;
         try {
-            JSONArray src = null; String sid = null, from = "lib"; boolean mix = false;
-            if ("mix".equals(id)) { src = c.optJSONArray("music"); mix = true; }
-            else if (id.startsWith("s:")) { src = c.optJSONArray("music"); sid = id.substring(2); }
-            else if (id.startsWith("pls:")) {
-                String r = id.substring(4); int k = r.indexOf(':'); if (k < 0) return false;
-                String pl = r.substring(0, k); sid = r.substring(k + 1); from = "pl:" + pl;
-                JSONArray ls = c.optJSONArray("lists");
-                for (int i = 0; ls != null && i < ls.length(); i++) { JSONObject p = ls.getJSONObject(i); if (pl.equals(p.optString("id"))) { src = p.optJSONArray("items"); break; } }
-            }
-            if (src == null) return false;
-            JSONArray q = new JSONArray(); int at = -1;
-            for (int i = 0; i < src.length(); i++) { JSONObject s = src.optJSONObject(i); if (!playableItem(s)) continue; if (sid != null && sid.equals(s.optString("id"))) at = q.length(); q.put(s); }
-            if (q.length() == 0) return false;
-            if (mix) {
-                java.util.List<JSONObject> l = new java.util.ArrayList<>(); for (int i = 0; i < q.length(); i++) l.add(q.getJSONObject(i));
-                java.util.Collections.shuffle(l); q = new JSONArray(); for (JSONObject s : l) q.put(s); at = 0;
-            }
-            if (at < 0) return false;
+            /* v48: el mismo catálogo que con la app cerrada (Música, ⭐, listas, artistas, álbumes, carpetas, "Seguir") */
+            AutoService.Pick pk = AutoService.resolve(cordova.getContext(), id);
+            if (pk == null) return false;
+            JSONArray q = new JSONArray(); for (JSONObject x : pk.q) q.put(x);
+            int at = pk.at; String from = AutoService.srcFor(pk.cx);
+            AutoPlayer.release();
             /* la radio se apaga en el acto */
             radioWanted = false; cancelRetry();
             if (radio != null) { radio.stop(); radio.clearMediaItems(); }
-            autoQ = q; autoI = at; autoSrc = from; autoErrors = 0;
-            autoLoad(true, 0);
+            autoQ = q; autoI = at; autoSrc = from; autoCx = pk.cx; autoErrors = 0;
+            autoLoad(true, pk.pos);
             /* si la app está despierta, que muestre la misma canción (sin tocarla) */
             JSONObject o = new JSONObject(); o.put("action", "autoNative"); o.put("id", q.getJSONObject(at).optString("id")); o.put("src", from);
             CallbackContext cb = controlsCallback;
@@ -1501,7 +1615,7 @@ public class PrometeoMusic extends CordovaPlugin {
         song.setWakeMode(C.WAKE_MODE_LOCAL);
         songFx = AudioFx.newSession(cordova.getContext());
         if (songFx > 0) { song.setAudioSessionId(songFx); AudioFx.attach(songFx); }   /* 🎚️ el mismo ecualizador */
-        song.addListener(new Player.Listener() {
+        song.addListener(songListener = new Player.Listener() {
             @Override public void onIsPlayingChanged(boolean playing) {
                 if (!autoActive()) return;
                 setPlayState(playing, song.getCurrentPosition());
@@ -1522,6 +1636,10 @@ public class PrometeoMusic extends CordovaPlugin {
         if (it == null) return;
         ensureSong();
         Uri u = it.optString("u", "").length() > 0 ? Uri.parse(it.optString("u")) : ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, it.optLong("m"));
+        /* v48: 📚 audiolibro: donde quedó y su velocidad */
+        if (AutoPlayer.book(it) && pos <= 0) pos = AutoPlayer.bookPos(cordova.getContext(), it);
+        try { song.setPlaybackSpeed(AutoPlayer.book(it) ? (float) it.optDouble("sp", 1.0) : 1f); } catch (Exception ignored) { }
+        try { song.setVolume((float) Math.max(0.05, Math.min(1.0, it.optDouble("lv", 1.0)))); } catch (Exception ignored) { }   /* v48: 🎚️ volumen parejo */
         song.setMediaItem(MediaItem.fromUri(u));
         song.prepare();
         if (pos > 0) song.seekTo(pos);
@@ -1529,6 +1647,14 @@ public class PrometeoMusic extends CordovaPlugin {
         try {
             JSONObject o = new JSONObject();
             o.put("title", it.optString("t")); o.put("artist", it.optString("a")); o.put("duration", it.optLong("d", 0));
+            if (!it.optString("al").isEmpty()) o.put("album", it.optString("al"));
+            /* v48: la portada que trae el archivo, o la del skin si no trae */
+            try {
+                Bitmap bmp = it.optLong("m", -1) >= 0 ? AutoArt.songArt(cordova.getContext(), it.optLong("m"), 320) : AutoArt.songArt(cordova.getContext(), u, 320);
+                if (bmp == null) { JSONObject c = AutoService.catalog(cordova.getContext()); bmp = AutoArt.skinCover("note", c == null ? 0xff00e5ff : AutoService.acc(c), 320); }
+                ByteArrayOutputStream bo = new ByteArrayOutputStream(); bmp.compress(Bitmap.CompressFormat.JPEG, 85, bo);
+                o.put("art", Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP));
+            } catch (Exception ignored) { }
             setNowPlaying(o);
         } catch (Exception ignored) { }
         setPlayState(play, Math.max(0, pos));
@@ -1552,8 +1678,8 @@ public class PrometeoMusic extends CordovaPlugin {
             switch (what) {
                 case "play": song.play(); break;
                 case "pause": song.pause(); break;
-                case "next": autoMove(1, false); break;
-                case "prev": if (song.getCurrentPosition() > 3000) { song.seekTo(0); setPlayState(song.isPlaying(), 0); } else autoMove(-1, false); break;
+                case "next": if (AutoPlayer.book(autoQ.optJSONObject(autoI))) { song.seekTo(Math.min(Math.max(0, song.getDuration() - 500), song.getCurrentPosition() + 30000)); setPlayState(song.isPlaying(), song.getCurrentPosition()); } else autoMove(1, false); break;   /* v48: 📚 ⏩ 30 s */
+                case "prev": if (AutoPlayer.book(autoQ.optJSONObject(autoI))) { song.seekTo(Math.max(0, song.getCurrentPosition() - 15000)); setPlayState(song.isPlaying(), song.getCurrentPosition()); } else if (song.getCurrentPosition() > 3000) { song.seekTo(0); setPlayState(song.isPlaying(), 0); } else autoMove(-1, false); break;
                 case "seek": if (pos >= 0) { song.seekTo(pos); setPlayState(song.isPlaying(), pos); } break;
                 default: break;
             }
@@ -2035,20 +2161,37 @@ public class PrometeoMusic extends CordovaPlugin {
         if (live == this) live = null;
         try { PrometeoWidgets.stopped(cordova.getContext()); } catch (Exception ignored) { }   /* v47b: con la app cerrada no suena nada: ▶ en los widgets, y sus botones la abren */
         /* v44: la sesión no se destruye (la comparte Android Auto); queda avisando "Abre Prometeo" */
-        if (session != null) { session.setActive(false); AutoService.appAlive = false; AutoService.idle(cordova.getContext()); session = null; }
+        /* v48: si el carro estaba tocando por Android (app escondida), sigue sonando con la app cerrada */
+        final JSONArray hq = autoActive() ? autoQ : null; final int hi = autoI; final String hcx = autoCx;
+        final long hpos = song != null ? song.getCurrentPosition() : 0; final boolean hplay = song != null && song.getPlayWhenReady();
+        if (session != null) { AutoService.appAlive = false; AutoService.idle(cordova.getContext()); session = null; }
         radioWanted = false; cancelRetry(); unregisterNetworkWatch(); unregisterVolumeWatch();
         mainHandler.removeCallbacks(stopIfIdle);
         RadioService.controls = null; RadioService.music = false; RadioService.art = null;
         if (radio != null) { radio.release(); radio = null; }
         if (radioFx > 0) { AudioFx.detach(radioFx); radioFx = 0; }
+        /* v48b: si sonaba una canción del carro, el MISMO reproductor sigue (no se para ni se recarga: sin saltito) */
+        ExoPlayer pass = null; int passFx = 0;
+        if (hq != null && song != null) { try { if (songListener != null) song.removeListener(songListener); } catch (Exception ignored) { } pass = song; passFx = songFx; song = null; songFx = 0; }
         if (song != null) { song.release(); song = null; } autoQ = null; autoI = -1;
         if (songFx > 0) { AudioFx.detach(songFx); songFx = 0; }
-        RadioService.stop(cordova.getContext());
+        if (pass == null) RadioService.stop(cordova.getContext());   /* v48b: si el carro sigue sonando, su aviso también */
         if (btRegistered) {
             try { ((AudioManager) cordova.getContext().getSystemService(Context.AUDIO_SERVICE)).unregisterAudioDeviceCallback(btCallback); } catch (Exception ignored) { }
             btRegistered = false;
         }
         if (noisyRegistered) { try { cordova.getContext().unregisterReceiver(noisyReceiver); } catch (Exception ignored) { } noisyRegistered = false; }
+        if (hq != null) {
+            try {
+                java.util.List<JSONObject> l = new java.util.ArrayList<>(); for (int i = 0; i < hq.length(); i++) l.add(hq.getJSONObject(i));
+                if (pass != null) AutoPlayer.adopt(cordova.getContext(), pass, passFx, l, hi, hcx);
+                else AutoPlayer.startQueue(l, hi, hcx, hpos, hplay);
+            } catch (Exception ignored) { }
+        } else if (webHandoff()) {
+            /* v48c: sonaba la app (▶ del teléfono o del carro con la app en pantalla) y el carro está conectado: sigue el carro */
+        } else if (!AutoPlayer.active()) {
+            try { AutoService.shared(cordova.getContext()).setActive(false); } catch (Exception ignored) { }
+        }
         controlsCallback = null;
         radioCallback = null;
         tvCallback = null; VideoActivity.events = null; LocalVideoActivity.events = null; videoCallback = null;
@@ -2056,6 +2199,30 @@ public class PrometeoMusic extends CordovaPlugin {
         if (edPreview != null) { edPreview.release(); edPreview = null; }
         if (castHelper != null) { castHelper.release(); castHelper = null; }
         castCallback = null;
+    }
+
+    /** v48c: al cerrar la app con el carro conectado, lo que sonaba en la app sigue en el carro (mismo segundo). */
+    private boolean webHandoff() {
+        try {
+            JSONObject h = webHint;
+            if (h == null || !webPlaying || !AutoService.carOn() || AutoPlayer.active()) return false;
+            Context ctx = cordova.getContext();
+            if ("radio".equals(webKind)) {
+                String r = h.optString("r", "");
+                if (r.isEmpty()) return false;
+                AutoPlayer.play("r:" + r, true);
+                return true;
+            }
+            JSONArray ids = h.optJSONArray("ids");
+            if (ids == null || ids.length() == 0) return false;
+            AutoService.Index ix = AutoService.index(ctx);
+            java.util.List<JSONObject> l = new java.util.ArrayList<>();
+            for (int i = 0; i < ids.length(); i++) { JSONObject it = ix.byId.get(ids.optString(i)); if (it != null) l.add(it); }
+            if (l.isEmpty() || !ids.optString(0).equals(l.get(0).optString("id"))) return false;
+            long pos = webPos + Math.max(0, SystemClock.elapsedRealtime() - webAt);
+            AutoPlayer.startQueue(l, 0, h.optString("cx", "lib"), Math.max(0, pos - 300), true);
+            return true;
+        } catch (Exception e) { return false; }
     }
 
     /** Sirve el archivo original directamente a la página (no se copia nada). */

@@ -201,7 +201,13 @@ final class Edit {
     }
 
     /* ---------------- 🎵 MP3 (Android decodifica, jump3r/LAME codifica) ---------------- */
-    static void mp3(final Context ctx, final Uri src, final long a, final long b, final String name, final Ev ev) {
+    static void mp3(final Context ctx, final Uri src, final long a, final long b, final String name, final Ev ev) { mp3(ctx, src, a, b, name, false, ev); }
+
+    /** v48: 🎤 karaoke = se resta un lado del otro (la voz, que suele ir al centro, casi desaparece) y se suman los bajos.
+        Si la canción es mono (los dos lados iguales) no se puede: avisa "mono". El original nunca se toca. */
+    static final class Mono extends Exception { }
+
+    static void mp3(final Context ctx, final Uri src, final long a, final long b, final String name, final boolean karaoke, final Ev ev) {
         if (busy) { fail(ev, "busy"); return; }
         busy = true; cancelled = false;
         new Thread(new Runnable() { public void run() {
@@ -226,6 +232,8 @@ final class Edit {
                 fo = new FileOutputStream(tmp);
                 int sr = f.getInteger(MediaFormat.KEY_SAMPLE_RATE), ch = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
                 boolean flt = false;
+                if (karaoke && ch < 2) throw new Mono();
+                double lp1 = 0, lp2 = 0, eSide = 0, eMid = 0; long kFrames = 0; boolean kChecked = false;
                 Mp3Enc enc = null; byte[] out = new byte[0]; short[] pcm = new short[0];
                 MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
                 boolean inEos = false, outEos = false; int lastP = -1;
@@ -268,8 +276,21 @@ final class Edit {
                                 float l, r;
                                 if (flt) { l = ob.getFloat(info.offset + base * 4); r = ch > 1 ? ob.getFloat(info.offset + (base + 1) * 4) : l; if (ch > 2) { float c = ob.getFloat(info.offset + (base + 2) * 4); l += 0.7f * c; r += 0.7f * c; } l *= 32767f; r *= 32767f; }
                                 else { l = ob.getShort(info.offset + base * 2); r = ch > 1 ? ob.getShort(info.offset + (base + 1) * 2) : l; if (ch > 2) { float c = ob.getShort(info.offset + (base + 2) * 2); l += 0.7f * c; r += 0.7f * c; } }
+                                if (karaoke) {
+                                    double mid = (l + r) * 0.5, side = (l - r) * 0.5;
+                                    double k = 1 - Math.exp(-2 * Math.PI * 150.0 / Math.max(8000, sr));   /* bajos: hasta ~150 Hz */
+                                    lp1 += k * (mid - lp1); lp2 += k * (lp1 - lp2);
+                                    if (!kChecked) { eSide += side * side; eMid += mid * mid; }
+                                    double o = side * 1.4 + lp2;
+                                    l = (float) o; r = (float) o;
+                                }
                                 short sl = (short) Math.max(-32768, Math.min(32767, Math.round(l))), srr = (short) Math.max(-32768, Math.min(32767, Math.round(r)));
                                 if (oc == 1) pcm[i] = sl; else { pcm[2 * i] = sl; pcm[2 * i + 1] = srr; }
+                            }
+                            if (karaoke && !kChecked) {
+                                kFrames += keep;
+                                /* a los 30 s (o al final) se sabe si los dos lados son iguales */
+                                if (kFrames >= (long) sr * 30) { kChecked = true; if (eMid > 0 && eSide < eMid * 0.0004) throw new Mono(); }
                             }
                             int need = Mp3Enc.outSize(keep); if (out.length < need) out = new byte[need];
                             int w = enc.encode(pcm, keep, out); if (w > 0) fo.write(out, 0, w);
@@ -280,11 +301,13 @@ final class Edit {
                     dec.releaseOutputBuffer(oi, false);
                 }
                 if (enc == null) { fail(ev, "noaudio"); return; }
+                if (karaoke && !kChecked && (eMid <= 0 || eSide < eMid * 0.0004)) throw new Mono();
                 if (out.length < 7200) out = new byte[7200];
                 int w = enc.flush(out); if (w > 0) fo.write(out, 0, w);
                 fo.close(); fo = null;
                 done(ctx, ev, tmp, name, "mp3", "audio/mpeg", false);
             } catch (InterruptedException ie) { tmp.delete(); fail(ev, "cancel");
+            } catch (Mono m) { tmp.delete(); fail(ev, "mono");
             } catch (Throwable e) { tmp.delete(); fail(ev, "mp3"); }
             finally {
                 try { if (fo != null) fo.close(); } catch (Exception ignored) { }

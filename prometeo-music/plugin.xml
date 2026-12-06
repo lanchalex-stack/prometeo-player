@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <plugin xmlns="http://apache.org/cordova/ns/plugins/1.0"
         xmlns:android="http://schemas.android.com/apk/res/android"
-        id="prometeo-music" version="1.14.0">
+        id="prometeo-music" version="1.15.0">
     <name>Prometeo Music</name>
     <description>Música del teléfono sin copiarla, sesión para el carro, radio y TV con ExoPlayer (AndroidX Media3). Sin recopilar datos.</description>
     <author>Lanchalex</author>
@@ -75,6 +75,9 @@
                 <intent-filter><action android:name="android.media.browse.MediaBrowserService" /></intent-filter>
             </service>
             <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+            <!-- v48: 🎨 portadas del carro hechas en el teléfono; no es pública (solo Android Auto con permiso) -->
+            <provider android:name="com.prometeo.music.AutoArt" android:authorities="${applicationId}.prometeoart"
+                      android:exported="false" android:grantUriPermissions="true" />
             <service android:name="com.prometeo.music.RadioService"
                      android:exported="false"
                      android:foregroundServiceType="mediaPlayback" />
@@ -119,6 +122,9 @@
         <source-file src="src/android/Subs.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/Edit.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/AutoService.java" target-dir="src/com/prometeo/music" />
+        <source-file src="src/android/AutoPlayer.java" target-dir="src/com/prometeo/music" />
+        <source-file src="src/android/AutoArt.java" target-dir="src/com/prometeo/music" />
+        <source-file src="src/android/Lyrics.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/PrometeoWidgets.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/WidgetConfig.java" target-dir="src/com/prometeo/music" />
         <!-- v44: jump3r (LAME en Java, LGPL 2.1+) para guardar MP3 -->
