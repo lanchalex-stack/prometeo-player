@@ -44,6 +44,26 @@ public class RadioService extends Service {
     static volatile boolean playing = true;
     static volatile Bitmap art;
 
+    /* ---- v49-2 (#24): 📡 transmitiendo al TV: la notificación dice lo que está en el TV, no lo del teléfono ---- */
+    static volatile boolean cast = false;
+    static volatile String castTitle = "", castSub = "";
+    static volatile boolean castPlaying = false;
+    static volatile Bitmap castArt;
+
+    /** Pone (o actualiza) la notificación con lo que está en el TV. La vuelve a publicar para que Samsung relea el texto. */
+    static void castShow(Context ctx, String t, String sub, boolean isPlaying, Bitmap a) {
+        cast = true;
+        castTitle = t == null ? "" : t; castSub = sub == null ? "" : sub; castPlaying = isPlaying; castArt = a;
+        if (running) update(ctx, null); else launch(ctx);
+    }
+
+    /** Se dejó de transmitir: la notificación vuelve a ser la del teléfono (la app manda enseguida lo que hay). */
+    static void castEnd(Context ctx) {
+        if (!cast) return;
+        cast = false; castArt = null;
+        if (running) update(ctx, null);
+    }
+
     /** Muestra "Reconectando…" en la notificación mientras se recupera la señal. */
     static void setReconnecting(Context ctx, boolean on) {
         if (reconnecting == on) return;
@@ -81,7 +101,7 @@ public class RadioService extends Service {
         if (t != null && t.length() > 0) title = t;
         if (a != null) artist = a;
         if (isPlaying != null) playing = isPlaying;
-        update(ctx, null);
+        if (!cast) update(ctx, null);   /* v49-2: mientras se transmite, la notificación es del TV */
     }
 
     private static void launch(Context ctx) {
@@ -104,8 +124,53 @@ public class RadioService extends Service {
         } catch (Exception ignored) { }
     }
 
-    static void stop(Context ctx) {
+    static void stop(Context ctx) { stop(ctx, "Prometeo la apagó"); }
+    static void stop(Context ctx, String why) {
+        if (running) note(ctx, "🔔 notificación apagada: " + why);
         try { ctx.stopService(new Intent(ctx, RadioService.class)); } catch (Exception ignored) { }
+    }
+
+    /* v48e: registro para 🩺 Diagnóstico «— Notificación y radio en segundo plano —» (quién y por qué se apagó) */
+    private static volatile long lastNoteAt = 0;
+    static synchronized void note(Context ctx, String txt) {
+        try {
+            if (ctx == null) return;
+            lastNoteAt = System.currentTimeMillis();
+            android.content.SharedPreferences sp = ctx.getSharedPreferences("prometeo_diag", Context.MODE_PRIVATE);
+            org.json.JSONArray a; try { a = new org.json.JSONArray(sp.getString("svc", "[]")); } catch (Exception e) { a = new org.json.JSONArray(); }
+            String t = new java.text.SimpleDateFormat("M/d HH:mm:ss", java.util.Locale.US).format(new java.util.Date());
+            a.put(t + " " + txt);
+            org.json.JSONArray b = new org.json.JSONArray(); for (int i = Math.max(0, a.length() - 30); i < a.length(); i++) b.put(a.optString(i));
+            sp.edit().putString("svc", b.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+    /* v48e3: 🩺 «Radio ▶/⏸ y notificación»: cada play/pausa y cada texto que se escribe (quién y en qué orden) */
+    private static volatile int rseq = 0;
+    static synchronized int rnote(Context ctx, String txt) {
+        int n = ++rseq;
+        try {
+            if (ctx == null) return n;
+            android.content.SharedPreferences sp = ctx.getSharedPreferences("prometeo_diag", Context.MODE_PRIVATE);
+            org.json.JSONArray a; try { a = new org.json.JSONArray(sp.getString("radio", "[]")); } catch (Exception e) { a = new org.json.JSONArray(); }
+            String t = new java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.US).format(new java.util.Date());
+            /* v48e5: si es igual a la anterior, se junta en una sola línea con contador («×N»), para que no se llene */
+            String prev = a.length() > 0 ? a.optString(a.length() - 1) : "";
+            String prevTxt = prev.length() > 13 ? prev.substring(13).replaceAll(" ×\\d+$", "") : "";
+            if (prevTxt.equals(txt)) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile(" ×(\\d+)$").matcher(prev);
+                int cnt = m.find() ? Integer.parseInt(m.group(1)) + 1 : 2;
+                a.put(a.length() - 1, t + " " + txt + " ×" + cnt);
+            } else a.put(t + " " + txt);
+            org.json.JSONArray b = new org.json.JSONArray(); for (int i = Math.max(0, a.length() - 60); i < a.length(); i++) b.put(a.optString(i));
+            sp.edit().putString("radio", b.toString()).apply();
+        } catch (Exception ignored) { }
+        return n;
+    }
+    static String rnotes(Context ctx) {
+        try { return ctx.getSharedPreferences("prometeo_diag", Context.MODE_PRIVATE).getString("radio", "[]"); } catch (Exception e) { return "[]"; }
+    }
+    static String notes(Context ctx) {
+        try { return ctx.getSharedPreferences("prometeo_diag", Context.MODE_PRIVATE).getString("svc", "[]"); } catch (Exception e) { return "[]"; }
     }
 
     @Override
@@ -117,6 +182,7 @@ public class RadioService extends Service {
             running = true;
         } catch (Exception e) {
             running = false;
+            note(this, "🔔 Android no dejó mostrar la notificación (" + e.getClass().getSimpleName() + ")");
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -124,16 +190,18 @@ public class RadioService extends Service {
         String act = intent == null ? null : intent.getAction();
         if (act != null) {
             Controls c = controls;
-            if (c == null) { stopSelf(); return START_NOT_STICKY; }   /* Prometeo ya no está abierto */
+            if (c == null) { note(this, "🔔 botón de la notificación con Prometeo ya cerrado → se apaga"); stopSelf(); return START_NOT_STICKY; }   /* Prometeo ya no está abierto */
             if (ACT_PREV.equals(act)) c.on("prev");
             else if (ACT_NEXT.equals(act)) c.on("next");
-            else if (ACT_TOGGLE.equals(act)) c.on(playing ? "pause" : "play");
+            else if (ACT_TOGGLE.equals(act)) c.on((cast ? castPlaying : playing) ? "pause" : "play");
         }
         return START_NOT_STICKY;
     }
 
     @Override
     public void onDestroy() {
+        /* si nadie de Prometeo pidió apagarla en los últimos 3 s, fue Android/Samsung */
+        if (running && System.currentTimeMillis() - lastNoteAt > 3000) note(this, "🔔 notificación apagada por Android (Prometeo no lo pidió)" + ((cast ? castPlaying : playing) ? " · sonando" : " · en pausa") + (cast ? " · transmitiendo al TV" : ""));
         running = false;
         reconnecting = false;
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE); else stopForegroundLegacy();
@@ -146,6 +214,7 @@ public class RadioService extends Service {
     /* Si el usuario cierra Prometeo desde "recientes", se apaga la reproducción también */
     @Override
     public void onTaskRemoved(Intent rootIntent) {
+        note(this, "🔔 cerraste Prometeo desde recientes → se apaga");
         stopSelf();
         super.onTaskRemoved(rootIntent);
     }
@@ -176,12 +245,13 @@ public class RadioService extends Service {
         }
         /* Ícono pequeño monocromo del sistema: el ícono de la app (a color, adaptativo) se ve como una mancha blanca en la barra */
         b.setSmallIcon(android.R.drawable.ic_media_play)
-         .setContentTitle(title)
+         .setContentTitle(cast ? castTitle : title)
          .setOngoing(true)
          .setShowWhen(false)
          .setVisibility(Notification.VISIBILITY_PUBLIC)
          .setCategory(Notification.CATEGORY_TRANSPORT);
-        if (music) b.setContentText(artist.length() > 0 ? artist : "Prometeo Player");
+        if (cast) b.setContentText(castSub);
+        else if (music) b.setContentText(artist.length() > 0 ? artist : "Prometeo Player");
         else b.setContentText(reconnecting ? reconnectingText() : "Prometeo Radio");
         Intent open = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
         if (open != null) {
@@ -191,14 +261,15 @@ public class RadioService extends Service {
         /* Con la sesión multimedia, Android muestra los controles (pausa, siguiente) en la notificación y la pantalla de bloqueo */
         Notification.MediaStyle style = new Notification.MediaStyle();
         if (sessionToken != null) style.setMediaSession(sessionToken);
-        if (music) {
-            Bitmap a = art;
+        if (music || cast) {
+            Bitmap a = cast ? castArt : art;
+            final boolean pl = cast ? castPlaying : playing;
             if (a != null) b.setLargeIcon(a);
             /* Android 13+ arma los botones solo desde la sesión; en Android 12 o menos van aquí */
             if (Build.VERSION.SDK_INT < 33) {
                 b.addAction(new Notification.Action.Builder(Icon.createWithResource(ctx, android.R.drawable.ic_media_previous), "Anterior", actionIntent(ctx, ACT_PREV, 1)).build());
-                b.addAction(new Notification.Action.Builder(Icon.createWithResource(ctx, playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play),
-                        playing ? "Pausa" : "Play", actionIntent(ctx, ACT_TOGGLE, 2)).build());
+                b.addAction(new Notification.Action.Builder(Icon.createWithResource(ctx, pl ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play),
+                        pl ? "Pausa" : "Play", actionIntent(ctx, ACT_TOGGLE, 2)).build());
                 b.addAction(new Notification.Action.Builder(Icon.createWithResource(ctx, android.R.drawable.ic_media_next), "Siguiente", actionIntent(ctx, ACT_NEXT, 3)).build());
                 style.setShowActionsInCompactView(0, 1, 2);
             }

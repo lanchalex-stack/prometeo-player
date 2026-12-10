@@ -1,5 +1,16 @@
 var exec = require('cordova/exec');
 
+/* v48e3: 🩺 «función:línea ← la que la llamó» (hasta 3), para saber quién mandó cada ▶/⏸ o texto de la radio */
+function who() {
+    var L = String(new Error().stack || '').split('\n'), out = [];
+    for (var i = 3; i < L.length && out.length < 3; i++) {
+        var m = L[i].match(/at (?:async )?([^\s(]+) \(.*:(\d+):\d+\)/) || L[i].match(/at .*:(\d+):\d+/);
+        if (!m) continue;
+        out.push(m.length > 2 ? m[1].replace(/^Object\./, '') + ':' + m[2] : '(sin nombre):' + m[1]);
+    }
+    return out.join(' ← ');
+}
+
 function call(action) {
     return new Promise(function (ok, fail) {
         exec(ok, fail, 'PrometeoMusic', action, []);
@@ -17,11 +28,14 @@ module.exports = {
     url: function (id) { return '/__prometeo_music__/' + id; },
     /** lo que muestra el carro por Bluetooth: {title, artist, album, duration(ms), art(base64 JPEG)} */
     nowPlaying: function (info) {
-        return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'nowPlaying', [info || {}]); });
+        info = info || {};
+        if (info.kind === 'radio') { try { info._src = who(); } catch (e) { } }   /* v48e3: 🩺 quién la mandó */
+        return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'nowPlaying', [info]); });
     },
     /** play/pausa y posición actual (ms) para el carro; kind 'music' protege la música en segundo plano */
     playState: function (playing, posMs, kind) {
-        return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'playState', [!!playing, Math.round(posMs || 0), kind || '']); });
+        var src = ''; if (kind === 'radio') { try { src = who(); } catch (e) { } }   /* v48e3: 🩺 quién la mandó */
+        return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'playState', [!!playing, Math.round(posMs || 0), kind || '', src]); });
     },
     /* ---- Radio con ExoPlayer ---- */
     /** eventos de la radio: fn({type:'state', value:'connecting'|'online'|'paused'} | {type:'title', value} | {type:'error', value}) */
@@ -92,6 +106,17 @@ module.exports = {
     edPrev: function (c, o) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'edPrev', [c, o || {}]); }); },
     /** v45d: {name, code, target, sdk, release} de la app instalada */
     appInfo: function () { return call('appInfo'); },
+    /** v48e: bytes que ocupa cada carpeta interna de Prometeo {nombre: bytes} (🩺 Diagnóstico › Espacio) */
+    spaceInfo: function () { return call('spaceInfo'); },
+    /** v48e: ☁️ Mi servidor. srvSave({id,url,user,pass}) guarda (la clave cifrada en el teléfono; vacía = no cambiarla) */
+    srvSave: function (o) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'srvSave', [o || {}]); }); },
+    srvDelete: function (id) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'srvDelete', [id]); }); },
+    diagRadio: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'diagRadio', []); }); },
+    diagLog: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'diagLog', []); }); },
+    diagNote: function (t) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'diagNote', [String(t || '')]); }); },
+    srvHas: function (id) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'srvHas', [id]); }); },
+    /** dirección local que reenvía a TU servidor: endpoint = 'getAlbumList2?type=newest' */
+    srvUrl: function (id, endpoint) { var b = btoa(unescape(encodeURIComponent(endpoint))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return '/__prometeo_srv__/' + id + '/' + b; },
     /** v45c: true si el archivo de la canción {mid, uri} todavía se puede abrir */
     fileOk: function (s) { return new Promise(function (ok) { exec(function (r) { ok(r !== false); }, function () { ok(true); }, 'PrometeoMusic', 'fileOk', [s || {}]); }); },
     /** aviso cuando se conecta o se saca una tarjeta / memoria USB: fn({type:'volumes'}) */
@@ -162,6 +187,8 @@ module.exports = {
     /** abre el reproductor: job = {items:[{id, n}], i, repeat, s:{textos}} */
     playLocal: function (job) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'playLocal', [job]); }); },
     /** 📸 captura del canal en pantalla pequeña: {ok, black} */
+    castNote: function (o) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'castNote', [o || {}]); }); },   /* v49-2 (#24) */
+    castShot: function (o) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'castShot', [o || {}]); }); },   /* v49 */
     tvShot: function (name) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'tvShot', [name || 'TV']); }); },
     /** botones del volante / del carro: fn({action:'play'|'pause'|'next'|'prev'|'seek', pos}) */
     onControl: function (fn) {

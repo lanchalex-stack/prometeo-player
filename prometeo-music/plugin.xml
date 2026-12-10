@@ -127,6 +127,7 @@
         <source-file src="src/android/Lyrics.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/PrometeoWidgets.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/WidgetConfig.java" target-dir="src/com/prometeo/music" />
+        <source-file src="src/android/MyServer.java" target-dir="src/com/prometeo/music" />
         <!-- v44: jump3r (LAME en Java, LGPL 2.1+) para guardar MP3 -->
         <source-file src="src/android/lame/Mp3Enc.java" target-dir="src/com/prometeo/lame" />
         <source-file src="src/android/lame/mp3/ABRIterationLoop.java" target-dir="src/com/prometeo/lame/mp3" />

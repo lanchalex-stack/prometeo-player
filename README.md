@@ -16,6 +16,18 @@
 
 ---
 
+## ✨ Novedades de la V49
+
+- ☁️ **Mi servidor**: escucha tu propia música desde **Navidrome** y servidores compatibles (Subsonic), con artistas, álbumes, playlists y 🔍 Buscar. Tu clave se guarda cifrada en el teléfono y solo va a tu servidor. Si lo desconectas, Prometeo no le pide nada; si se cae la conexión, se queda en silencio con un aviso.
+- 📡 **Todo al Chromecast**: también las canciones de tu servidor (el teléfono hace de puente: el TV nunca recibe tu dirección, usuario ni clave) y la música de tu **tarjeta SD / memoria USB**.
+- 🖼️ **Portadas y logos en el TV**: la portada de tu música, el logo de tus emisoras y el de los canales de tu lista (🔒 los privados no mandan ni logo ni nombre).
+- 🔔 Al transmitir, la **notificación** muestra lo que está en el TV, con su portada, y los botones de volumen del teléfono manejan el TV.
+- ▶ **En orden · 🔀 Al azar · ✎** en cada playlist, y 🌊 **fundido** también al cambiar tú de canción (se puede apagar).
+- 📃 **Una canción en varias playlists a la vez**, con casillas. El archivo nunca se mueve.
+- 📁 **La carpeta-playlist sigue su carpeta**: lo nuevo entra solo y lo que borras sale solo. ✏️ Si le cambias el nombre a un archivo, sigue en sus playlists. 🕳️ Si borras una canción, Prometeo recuerda sus playlists, ⭐ y letra por 90 días.
+- 📻 **Buscador de emisoras más completo** (nombre, género, estado, país e idioma) y **radio en Chromecast que se reconecta sola**.
+- 📸 Captura desde **Control del TV**, 🔒 el canal privado sigue en el TV aunque salgas de Prometeo, y en pausa dice **«EN PAUSA»**.
+
 ## ✨ Novedades de la V48d
 
 - 🎤 **Modo karaoke**: quita la voz de la canción en vivo (Poca o Casi toda) y, desde ✂️ Recortar, guarda una versión sin voz. Con 📝 **letras** (.lrc o .txt) que avanzan con la canción y **letra grande** a pantalla completa para cantar.

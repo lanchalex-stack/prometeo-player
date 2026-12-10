@@ -74,6 +74,24 @@ final class CastServer {
         return "http://" + ip + ":" + ss.getLocalPort() + "/" + token + "/a/" + mediaId + "." + (ext == null || ext.isEmpty() ? "mp3" : ext);
     }
 
+    /** v49: tipo de audio según la extensión (para canciones de la SD / USB) */
+    static boolean audioExt(String e) { return e != null && e.matches("mp3|m4a|aac|flac|ogg|oga|opus|wav|wma|amr|3gp|mka"); }
+    static String audioMime(String e) {
+        e = e == null ? "" : e.toLowerCase(java.util.Locale.ROOT);
+        switch (e) {
+            case "m4a": return "audio/mp4";
+            case "aac": return "audio/aac";
+            case "flac": return "audio/flac";
+            case "ogg": case "oga": case "opus": return "audio/ogg";
+            case "wav": return "audio/wav";
+            case "wma": return "audio/x-ms-wma";
+            case "amr": return "audio/amr";
+            case "3gp": return "audio/3gpp";
+            case "mka": return "audio/x-matroska";
+            default: return "audio/mpeg";
+        }
+    }
+
     /** v43: dirección de un video del teléfono para el Chromecast */
     String urlForVideo(long mediaId, String ext) {
         String ip = localIp();
@@ -352,6 +370,8 @@ final class CastServer {
             if ("OPTIONS".equals(method)) { send(out, "204 No Content", null, 0, null, null); s.close(); return; }
             if (("GET".equals(method) || head) && path.startsWith("/" + token + "/h/")) { serveLive(path.substring(token.length() + 4), head, out); s.close(); return; }
             if (("GET".equals(method) || head) && path.startsWith("/" + token + "/p/")) { relay(path.substring(token.length() + 4), range, head, out); s.close(); return; }
+            if (("GET".equals(method) || head) && path.startsWith("/" + token + "/i/")) { sendArt(head, out); s.close(); return; }   /* v49-5 (#35) — «/a/» es de las canciones */
+            if (("GET".equals(method) || head) && path.startsWith("/" + token + "/m/")) { srvRelay(path.substring(token.length() + 4), range, head, out); s.close(); return; }
             if (("GET".equals(method) || head) && path.startsWith("/" + token + "/s/")) {
                 byte[] v = subVtt;
                 if (v == null) { send(out, "404 Not Found", null, 0, null, null); s.close(); return; }
@@ -374,6 +394,9 @@ final class CastServer {
                 uri = isVideo ? Videos.uriOf(id) : ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id);
             }
             String mime = ctx.getContentResolver().getType(uri);
+            /* v49: canciones de la SD / USB (/d/…): si Android no sabe el tipo, se saca de la extensión */
+            String pext = path.contains(".") ? path.substring(path.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT) : "";
+            if (isDoc && (mime == null || mime.startsWith("application/")) && audioExt(pext)) mime = audioMime(pext);
             if (mime == null) mime = isVideo ? "video/mp4" : "audio/mpeg";
             afd = ctx.getContentResolver().openAssetFileDescriptor(uri, "r");
             if (afd == null) { send(out, "404 Not Found", null, 0, null, null); s.close(); return; }
@@ -415,6 +438,88 @@ final class CastServer {
         } finally {
             try { if (afd != null) afd.close(); } catch (Exception ignored) { }
             try { s.close(); } catch (Exception ignored) { }
+        }
+    }
+
+    /* ---------------- v49-5 (#35): portada o logo para el televisor ----------------
+       El teléfono guarda en memoria SOLO la imagen de lo que se está transmitiendo (portada de la canción o logo de la
+       emisora) y el televisor la pide a "/i/<n>.jpg" («/a/» ya es de las canciones). Cambia el número en cada canción para que el TV no muestre la vieja. */
+    private volatile byte[] artBytes = null;
+    private volatile String artMime = "image/jpeg";
+    private int artN = 0;
+    synchronized String urlForArt(byte[] b) {
+        String ip = localIp();
+        if (b == null || b.length < 16 || b.length > 3 * 1024 * 1024 || ip == null || ss == null) return null;
+        boolean png = (b[0] & 0xff) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G';
+        artBytes = b; artMime = png ? "image/png" : "image/jpeg"; artN++;
+        return base(ip) + "/i/" + artN + (png ? ".png" : ".jpg");
+    }
+    private void sendArt(boolean head, OutputStream out) throws Exception {
+        byte[] b = artBytes;
+        if (b == null) { send(out, "404 Not Found", null, 0, null, null); return; }
+        String hd = "HTTP/1.1 200 OK\r\nContent-Type: " + artMime + "\r\nContent-Length: " + b.length
+                + "\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
+        out.write(hd.getBytes("ISO-8859-1"));
+        if (!head) out.write(b);
+        out.flush();
+    }
+
+    /* ---------------- v49-4 (#31): ☁️ Mi servidor → televisor ----------------
+       El televisor solo recibe "/m/<servidor>/<b64 de 'stream?id=X'>/s.ext": ni la dirección del servidor, ni el usuario,
+       ni el permiso de la clave. El teléfono arma el pedido (MyServer.fullUrl) y le pasa la canción con su tamaño, así el
+       televisor puede adelantar y atrasar. Solo se aceptan «stream» y «getCoverArt». */
+    String urlForSrv(String srvId, String endpoint, String ext) {
+        String ip = localIp();
+        if (ip == null || ss == null) return null;
+        return base(ip) + "/m/" + srvId.replaceAll("[^A-Za-z0-9_-]", "") + "/" + b64(endpoint) + "/s." + (ext == null || ext.isEmpty() ? "mp3" : ext);
+    }
+
+    static boolean srvEndpointOk(String ep) {
+        return ep != null && ep.matches("^(stream\\?id=[A-Za-z0-9_.:-]+|getCoverArt\\?id=[A-Za-z0-9_.:-]+(&size=[0-9]{1,4})?)$");
+    }
+
+    private void srvRelay(String rest, String range, boolean head, OutputStream out) {
+        java.net.HttpURLConnection h = null;
+        try {
+            String[] p = rest.split("/");
+            if (p.length < 2) { send(out, "404 Not Found", null, 0, null, null); return; }
+            String id = p[0].replaceAll("[^A-Za-z0-9_-]", "");
+            String ep = unb64(p[1]);
+            if (id.isEmpty() || !srvEndpointOk(ep) || !MyServer.has(ctx, id)) { send(out, "404 Not Found", null, 0, null, null); return; }
+            h = (java.net.HttpURLConnection) new URL(MyServer.fullUrl(ctx, id, ep)).openConnection();
+            h.setConnectTimeout(8000); h.setReadTimeout(25000); h.setInstanceFollowRedirects(true);
+            h.setRequestProperty("User-Agent", "PrometeoPlayer");
+            if (range != null && range.startsWith("bytes=")) h.setRequestProperty("Range", range);
+            int code = h.getResponseCode();
+            String ct = h.getContentType() == null ? "" : h.getContentType().split(";")[0].trim();
+            /* Subsonic contesta los errores con 200 + JSON/XML: eso no es una canción */
+            if (code >= 400 || ct.startsWith("text/") || ct.contains("json") || ct.contains("xml")) { send(out, "502 Bad Gateway", null, 0, null, null); return; }
+            String ext = p.length > 2 && p[2].contains(".") ? p[2].substring(p[2].lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
+            String mime = (ct.isEmpty() || ct.startsWith("application/")) ? (ep.startsWith("getCoverArt") ? "image/jpeg" : audioMime(ext)) : ct;
+            long len = h.getContentLengthLong();
+            String cr = h.getHeaderField("Content-Range");
+            boolean part = code == 206 && cr != null;
+            StringBuilder hd = new StringBuilder();
+            hd.append("HTTP/1.1 ").append(part ? "206 Partial Content" : "200 OK").append("\r\n");
+            hd.append("Content-Type: ").append(mime).append("\r\n");
+            if (len >= 0) hd.append("Content-Length: ").append(len).append("\r\n");
+            hd.append("Accept-Ranges: bytes\r\n");
+            if (part) hd.append("Content-Range: ").append(cr).append("\r\n");
+            hd.append("Access-Control-Allow-Origin: *\r\n");
+            hd.append("Access-Control-Allow-Headers: Range, Content-Type\r\n");
+            hd.append("Access-Control-Expose-Headers: Content-Length, Content-Range, Accept-Ranges\r\n");
+            hd.append("Cache-Control: no-store\r\n");
+            hd.append("Connection: close\r\n\r\n");
+            out.write(hd.toString().getBytes("ISO-8859-1"));
+            if (head) { out.flush(); return; }
+            InputStream in = h.getInputStream();
+            byte[] buf = new byte[32 * 1024]; int n;
+            while (running && (n = in.read(buf)) > 0) out.write(buf, 0, n);
+            out.flush();
+        } catch (Exception e) {
+            try { send(out, "502 Bad Gateway", null, 0, null, null); } catch (Exception ignored) { }
+        } finally {
+            if (h != null) try { h.disconnect(); } catch (Exception ignored) { }
         }
     }
 

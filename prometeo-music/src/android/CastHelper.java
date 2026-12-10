@@ -131,17 +131,21 @@ final class CastHelper {
         @Override public void onSessionStarted(CastSession s, String id) { attach(s); state("connected", s); }
         @Override public void onSessionStartFailed(CastSession s, int err) { state("failed", s); }
         @Override public void onSessionEnding(CastSession s) { }
-        @Override public void onSessionEnded(CastSession s, int err) { detach(); state("disconnected", s); }
+        @Override public void onSessionEnded(CastSession s, int err) { detach(); state("disconnected", s, err); }
         @Override public void onSessionResuming(CastSession s, String id) { }
         @Override public void onSessionResumed(CastSession s, boolean wasSuspended) { attach(s); state("connected", s); }
-        @Override public void onSessionResumeFailed(CastSession s, int err) { detach(); state("disconnected", s); }
-        @Override public void onSessionSuspended(CastSession s, int reason) { state("suspended", s); }
+        @Override public void onSessionResumeFailed(CastSession s, int err) { detach(); state("disconnected", s, err); }
+        @Override public void onSessionSuspended(CastSession s, int reason) { state("suspended", s, reason); }
     };
 
-    private void state(String st, CastSession s) {
+    private void state(String st, CastSession s) { state(st, s, Integer.MIN_VALUE); }
+
+    /* v48e: con el código de Google (err) la app sabe si el TV cerró solo (reconectar) o lo tomó otra app (no) */
+    private void state(String st, CastSession s, int err) {
         JSONObject o = new JSONObject();
         try {
             o.put("type", "cast"); o.put("state", st);
+            if (err != Integer.MIN_VALUE) o.put("err", err);
             String name = "";
             try { if (s != null && s.getCastDevice() != null) name = s.getCastDevice().getFriendlyName(); } catch (Exception ignored) { }
             o.put("device", name == null ? "" : name);
@@ -229,6 +233,24 @@ final class CastHelper {
             if (CastServer.localIp() == null) return "noWifi";
             keepAwake(true);
         } else keepAwake(false);
+        /* v49-5 (#35): portada o logo para el TV.
+           art  = imagen que manda la app (portada de la canción del teléfono/SD o logo de la emisora) → la sirve el teléfono.
+           logo = dirección del logo del canal (de la lista M3U): por el puente si el canal va por el puente; si no, directo
+                  (igual que el canal: en ese caso el TV ya habla con ese sitio). */
+        try {
+            if (o.optString("image", "").isEmpty()) {
+                String art = o.optString("art", ""), logo = o.optString("logo", "");
+                if (!art.isEmpty() && server != null) {
+                    int c = art.indexOf(',');
+                    if (art.startsWith("data:") && c > 0) art = art.substring(c + 1);
+                    String u = server.urlForArt(android.util.Base64.decode(art, android.util.Base64.DEFAULT));
+                    if (u != null) o.put("image", u);
+                } else if (logo.matches("(?i)^https?://\\S{4,}$")) {
+                    String u = (relay && server != null) ? server.relayFor(logo, "jpg") : logo;
+                    if (u != null) o.put("image", u);
+                }
+            }
+        } catch (Exception ignored) { }
         if (video) {
             /* v43: 🎬 video del teléfono (y sus subtítulos, si le cargaste unos) */
             long mid = o.optLong("mid", -1);
@@ -249,9 +271,22 @@ final class CastHelper {
             return null;
         }
         if (music) {
-            url = server.urlFor(o.optLong("mid", -1), o.optString("ext", "mp3"));
+            /* v49: canción de la tarjeta SD / USB o elegida a mano → por su dirección «content://» (antes: «no está en la memoria del teléfono») */
+            String du = o.optString("uri", "");
+            String srv = o.optString("srv", "");
+            if (!srv.isEmpty()) {
+                /* v49-4 (#31): ☁️ canción de Mi servidor: el teléfono hace de puente (la clave no sale del teléfono) */
+                String sid = o.optString("sid", "");
+                if (!CastServer.srvEndpointOk("stream?id=" + sid)) return "noFile";
+                url = server.urlForSrv(srv, "stream?id=" + sid, o.optString("ext", "mp3"));
+                String cov = o.optString("cover", "");
+                if (url != null && !cov.isEmpty() && CastServer.srvEndpointOk("getCoverArt?id=" + cov + "&size=600")) {
+                    String cu = server.urlForSrv(srv, "getCoverArt?id=" + cov + "&size=600", "jpg");
+                    try { if (cu != null) o.put("image", cu); } catch (Exception ignored) { }
+                }
+            } else url = du.isEmpty() ? server.urlFor(o.optLong("mid", -1), o.optString("ext", "mp3")) : server.urlForDoc(android.net.Uri.parse(du), o.optString("ext", "mp3"));
             if (url == null) return "noWifi";
-            if (mime.isEmpty()) mime = "audio/mpeg";
+            if (mime.isEmpty() || mime.startsWith("application/")) mime = CastServer.audioMime(o.optString("ext", "mp3"));
             send(o, url, mime);
             return null;
         }
@@ -331,6 +366,8 @@ final class CastHelper {
         md.putString(MediaMetadata.KEY_TITLE, o.optString("title", "Prometeo"));
         String artist = o.optString("artist", "");
         if (!artist.isEmpty()) md.putString(music ? MediaMetadata.KEY_ARTIST : MediaMetadata.KEY_SUBTITLE, artist);
+        String img = o.optString("image", "");   /* v49-4 (#31): portada en el TV (canciones de Mi servidor, por el puente) */
+        if (!img.isEmpty()) try { md.addImage(new com.google.android.gms.common.images.WebImage(android.net.Uri.parse(img))); } catch (Exception ignored) { }
         MediaInfo.Builder mb = new MediaInfo.Builder(url)
                 .setStreamType(music ? MediaInfo.STREAM_TYPE_BUFFERED : MediaInfo.STREAM_TYPE_LIVE)
                 .setContentType(mime)
@@ -401,6 +438,12 @@ final class CastHelper {
         if (cc == null) return false;
         CastSession s = cc.getSessionManager().getCurrentCastSession();
         return s != null && s.isConnected();
+    }
+
+    /** v49-2: volumen del TV en % (−1 si no se sabe), para los botones de volumen del teléfono mientras se transmite */
+    int volumePct() {
+        try { CastSession s = cc == null ? null : cc.getSessionManager().getCurrentCastSession(); return s == null ? -1 : (int) Math.round(s.getVolume() * 100); }
+        catch (Exception e) { return -1; }
     }
 
     String deviceName() {

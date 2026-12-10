@@ -354,6 +354,7 @@ final class AutoPlayer {
             RadioService.music = false;
             if (RadioService.running) RadioService.update(app, st.optString("n")); else RadioService.start(app, st.optString("n"));
             AutoService.setLive(st.optString("id"), live);
+            RadioService.rnote(app, "✍ el reproductor del carro escribió «" + st.optString("n") + "» / «" + s + "»");
         }
         b.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
         b.putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, art);
@@ -403,6 +404,7 @@ final class AutoPlayer {
         b.putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, t);
         s.setMetadata(b.build());
         AutoService.setLive(st.optString("id"), live);
+        RadioService.rnote(app, "✍ el reproductor del carro cambió el texto a «" + t + "»");
     }
 
     /** Sin nada sonando: el carro muestra Prometeo en pausa (▶ funciona) en vez de un error */
@@ -459,7 +461,7 @@ final class AutoPlayer {
         h.postDelayed(new Runnable() { public void run() {
             if (p == null || AutoService.appAlive || p.getPlayWhenReady()) return;
             release();
-            RadioService.stop(ctx);
+            RadioService.stop(ctx, "carro desconectado y nada sonando (30 s)");
             try { AutoService.shared(ctx).setActive(false); } catch (Exception ignored) { }
             AutoService.setLive(null, false);
         } }, 30000);
