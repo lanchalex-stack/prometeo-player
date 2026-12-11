@@ -3,6 +3,6 @@
    El TV solo baja este archivo y sus imágenes; no se envía nada de nadie. */
 .background { background: #041214 url(fondo.jpg) center / cover no-repeat; }
 .logo { background-image: url(logo.png); }
-.splash { background-image: url(splash.png); }
+.splash { background-image: url(splash2.png); }
 .progressBar { background-color: #22d3ee; }
 .watermark { background-image: url(marca.png); background-size: contain; background-repeat: no-repeat; width: 320px; height: 77px; }
