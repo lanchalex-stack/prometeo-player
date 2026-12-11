@@ -1,0 +1,8 @@
+/* Prometeo Player · estilo para el Chromecast (Styled Media Receiver de Google)
+   Desarrollado por Lanchalex con asistencia de Meta AI y Claude (Anthropic).
+   El TV solo baja este archivo y sus imágenes; no se envía nada de nadie. */
+.background { background: #041214 url(fondo.jpg) center / cover no-repeat; }
+.logo { background-image: url(logo.png); }
+.splash { background-image: url(splash.png); }
+.progressBar { background-color: #22d3ee; }
+.watermark { background-image: url(marca.png); background-size: contain; background-repeat: no-repeat; width: 300px; height: 60px; }
