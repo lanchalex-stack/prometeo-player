@@ -112,7 +112,7 @@ body.video #franja{display:flex}
 <div id="pausa" class="capa oculto"><div><i></i><i></i></div></div>
 
 <script>
-var VERSION_PAGINA='51-3';
+var VERSION_PAGINA='51-5';
 /* Textos en el idioma del teléfono que transmite (llega desde Prometeo). Si no llega, el del TV. */
 var TXT={
   es:{frase:'Listo para transmitir desde tu teléfono', vivo:'● EN VIVO', sigue:'Siguiente'},
@@ -273,6 +273,7 @@ if(window.cast && cast.framework){
   ctx.addCustomMessageListener(NS, function(e){
     var d=(e && e.data) || {};
     if(typeof d==='string'){ try{ d=JSON.parse(d); }catch(x){ d={}; } }
+    if(d.hola){ try{ ctx.sendCustomMessage(NS, e.senderId, {ev:'hola', v:VERSION_PAGINA}); }catch(x){} }   /* plan B: «aquí estoy» */
     if(d.lang){ idioma=elegirIdioma(d.lang); conectando=false; }
     if(d.next!==undefined) cd.next=d.next;
     if(d.lyr!==undefined){ letra=d.lyr; letraDibujada=''; }
