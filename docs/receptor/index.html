@@ -14,6 +14,12 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:100%;height:100%;overflow:hidden;background:#041214;color:#fff;font-family:Roboto,"Google Sans",Arial,sans-serif}
 #fondo{position:fixed;inset:0;background:#041214 url(../cast/fondo.jpg) center/cover no-repeat}
+/* opción C: la portada desenfocada y oscurecida, con el brillo cian de Prometeo encima */
+#fondoPortada{position:fixed;inset:-20vh;background:center/cover no-repeat;filter:blur(14vh) brightness(.34) saturate(1.3);opacity:0;transition:opacity 1s}
+#fondoPortada.si{opacity:1}
+#brillo{position:fixed;inset:0;background:url(../cast/fondo.jpg) center/cover no-repeat;mix-blend-mode:screen;opacity:0;transition:opacity 1s}
+#brillo.si{opacity:.55}
+body.video #fondoPortada,body.video #brillo{display:none}
 #v{position:fixed;inset:0;width:100%;height:100%;background:#000;display:none;object-fit:contain}
 body.video #v{display:block}
 body.video #fondo,body.video #musica{display:none}
@@ -50,6 +56,21 @@ body.video #fondo,body.video #musica{display:none}
 #sigue b{display:block;color:#e6edf2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #carga{position:absolute;left:calc(6.2vw + 47vh - 7vh);top:calc(28vh + 47vh - 7vh);width:5vh;height:5vh}
 
+/* 🎤 letra en el TV (aprobado 11 dic, A×4): portada y nombre a la izquierda, letra grande a la derecha */
+#letra{position:absolute;left:calc(6.2vw + 34vh + 5vw);right:6vw;top:16vh;bottom:23vh;overflow:hidden;display:none;
+  flex-direction:column;justify-content:center;gap:2.2vh}
+#letra p{font-size:4.2vh;line-height:1.25;color:rgba(255,255,255,.38);transition:all .35s}
+#letra p.hecha{color:rgba(255,255,255,.55)}
+#letra p.ya{font-size:6.6vh;font-weight:700;color:var(--c);text-shadow:0 0 3vh rgba(34,211,238,.55)}
+#letra.txt p{color:rgba(255,255,255,.8);font-size:4.4vh}
+body.conLetra #letra{display:flex}
+body.conLetra #portada{width:34vh;height:34vh;top:22vh}
+body.conLetra #datos{left:6.2vw;right:auto;width:calc(34vh + 4vw);top:60vh}
+body.conLetra #titulo{font-size:4.4vh;-webkit-line-clamp:2}
+body.conLetra #artista{font-size:3vh}
+body.conLetra #origen{font-size:2.4vh}
+body.conLetra #carga{left:calc(6.2vw + 34vh - 7vh);top:calc(22vh + 34vh - 7vh)}
+
 /* 6 · en pausa */
 #pausa{display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);z-index:4}
 #pausa div{width:20vh;height:20vh;border-radius:50%;border:.7vh solid var(--c);box-shadow:0 0 5vh rgba(34,211,238,.5);
@@ -59,6 +80,7 @@ body.video #fondo,body.video #musica{display:none}
 </head>
 <body>
 <div id="fondo"></div>
+<div id="fondoPortada"></div><div id="brillo"></div>
 <video id="v" playsinline></video>
 
 <div id="musica" class="capa oculto">
@@ -67,6 +89,7 @@ body.video #fondo,body.video #musica{display:none}
   <div id="sigue" class="oculto"><span id="sigueT"></span><b id="sigueN"></b></div>
   <div id="barra"><div id="pista"><div id="lleno"></div></div><div id="tiempos"><span id="tAct">0:00</span><span id="tTot">0:00</span></div></div>
   <div id="carga" class="rueda oculto"></div>
+  <div id="letra"></div>
 </div>
 
 <div id="espera" class="capa">
@@ -94,6 +117,9 @@ function ver(el, si){ el.classList.toggle('oculto', !si); }
 function reloj(s){ s=Math.max(0, Math.floor(s||0)); var h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60;
   return (h? h+':'+(m<10?'0':'') : '')+m+':'+(x<10?'0':'')+x; }
 
+var letra=null;       /* {timed, lines:[{t(ms), x}]} — la letra que la persona puso en Prometeo (llega por el Wi-Fi) */
+var ajuste=0;         /* ⏱ ms (+ = la letra iba atrasada) */
+var letraDibujada='';
 var cd={};            /* lo que manda Prometeo con cada cosa: k (music/radio/tv/video), lang, src, next, sub */
 var conectando=true;  /* 1 · al conectar: ruedita hasta que llegue algo (máx. 3 s) */
 var marcaHasta=0;     /* video: la marca se ve hasta este momento (4 s al empezar) */
@@ -121,6 +147,7 @@ function pintar(){
 
   /* 3 y 4 · música / radio */
   ver($('musica'), hay && !esVideo);
+  if(!hay || esVideo){ $('fondoPortada').classList.remove('si'); $('brillo').classList.remove('si'); }
   if(hay && !esVideo){
     var md=mi.metadata||{};
     $('titulo').textContent=md.title||'';
@@ -128,7 +155,9 @@ function pintar(){
     $('origen').textContent=(k==='radio')? '' : (cd.src||'');
     var img=(md.images && md.images[0] && md.images[0].url)||'';
     var p=$('portada');
-    if(p._img!==img){ p._img=img; p.classList.toggle('sin', !img); p.style.backgroundImage=img? 'url("'+img.replace(/"/g,'%22')+'")' : ''; }
+    if(p._img!==img){ p._img=img; p.classList.toggle('sin', !img); p.style.backgroundImage=img? 'url("'+img.replace(/"/g,'%22')+'")' : '';
+      $('fondoPortada').style.backgroundImage=p.style.backgroundImage; }
+    $('fondoPortada').classList.toggle('si', !!img); $('brillo').classList.toggle('si', !!img);
     ver($('vivo'), vivo); $('vivo').textContent=T('vivo');
     ver($('barra'), !vivo);
     if(!vivo){
@@ -141,6 +170,7 @@ function pintar(){
     ver($('sigue'), !!nx); $('sigueT').textContent=T('sigue'); $('sigueN').textContent=nx;
     ver($('carga'), st==='BUFFERING');
   }
+  pintarLetra(pm, hay && !esVideo && k==='music');
 
   if(st!==ultimoEstado){
     if(esVideo && st==='PLAYING' && (ultimoEstado==='BUFFERING' || ultimoEstado==='IDLE' || ultimoEstado==='')) marcaHasta=Date.now()+4000;
@@ -152,6 +182,26 @@ function pintar(){
 
   /* 6 · en pausa (la radio y los canales en vivo también se pueden pausar) */
   ver($('pausa'), enPausa);
+}
+
+function pintarLetra(pm, puede){
+  var on=!!(puede && letra && letra.lines && letra.lines.length);
+  document.body.classList.toggle('conLetra', on);
+  if(!on){ letraDibujada=''; return; }
+  var L=letra.lines, ms=pm.getCurrentTimeSec()*1000+ajuste, i=-1, d=pm.getDurationSec()*1000;
+  var ventana=[];
+  if(letra.timed){
+    for(var k=0;k<L.length;k++){ if(L[k].t<=ms+150) i=k; else break; }
+    for(var j=Math.max(0,i-1); j<=Math.min(L.length-1, Math.max(i,0)+3); j++) ventana.push([j, j<i? 'hecha' : (j===i? 'ya' : '')]);
+  } else {
+    var n=L.length, at=(d>0)? Math.floor(Math.min(.999, Math.max(0, ms/d))*n) : 0;
+    for(var q=Math.max(0,at-1); q<=Math.min(n-1, at+4); q++) ventana.push([q, '']);
+  }
+  var clave=(letra.timed?'t':'x')+ventana.map(function(v){return v[0]+v[1];}).join(',');
+  if(clave===letraDibujada) return;
+  letraDibujada=clave;
+  var box=$('letra'); box.className=letra.timed? '' : 'txt'; box.textContent='';
+  ventana.forEach(function(v){ var p=document.createElement('p'); p.textContent=L[v[0]].x || '♪'; if(v[1]) p.className=v[1]; box.appendChild(p); });
 }
 
 if(window.cast && cast.framework){
@@ -170,6 +220,8 @@ if(window.cast && cast.framework){
     if(typeof d==='string'){ try{ d=JSON.parse(d); }catch(x){ d={}; } }
     if(d.lang){ idioma=elegirIdioma(d.lang); conectando=false; }
     if(d.next!==undefined) cd.next=d.next;
+    if(d.lyr!==undefined){ letra=d.lyr; letraDibujada=''; }
+    if(d.off!==undefined){ ajuste=+d.off||0; letraDibujada=''; }
     pintar();
   });
   var E=cast.framework.events.EventType;
@@ -181,7 +233,7 @@ if(window.cast && cast.framework){
   op.statusText='Prometeo Player';
   ctx.start(op);
 }
-setInterval(pintar, 500);
+setInterval(pintar, 250);
 pintar();
 </script>
 </body>
