@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Prometeo Player</title>
+<!-- Prometeo Player · receptor propio para el Chromecast (Custom Web Receiver, aprobado 11 dic 2026)
+     Desarrollado por Lanchalex con asistencia de Meta AI y Claude (Anthropic).
+     Por dentro usa el reproductor de Google Cast; lo que se ve lo dibuja Prometeo.
+     Privacidad: el TV solo descarga esta página, sus imágenes y el reproductor de Google.
+     Esta página no guarda nada ni envía nada a nadie: no tiene estadísticas, cookies ni contadores. -->
+<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+<style>
+:root{--c:#22d3ee}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#041214;color:#fff;font-family:Roboto,"Google Sans",Arial,sans-serif}
+#fondo{position:fixed;inset:0;background:#041214 url(../cast/fondo.jpg) center/cover no-repeat}
+#v{position:fixed;inset:0;width:100%;height:100%;background:#000;display:none;object-fit:contain}
+body.video #v{display:block}
+body.video #fondo,body.video #musica{display:none}
+.capa{position:fixed;inset:0;transition:opacity .6s}
+.oculto{opacity:0;pointer-events:none}
+
+/* 1 y 2 · al conectar / en espera */
+#espera{display:flex;align-items:center;justify-content:center}
+#espera .caja{text-align:center;transform:translateY(-3vh)}
+#espera img{width:25vh;height:25vh;border-radius:5vh;box-shadow:0 0 7vh rgba(34,211,238,.4)}
+.nombre{font-size:6.6vh;font-weight:700;margin-top:3vh;white-space:nowrap}
+.nombre span,.cian{color:var(--c)}
+#frase{font-size:3vh;color:#b9c3cb;margin-top:1.6vh;min-height:3.6vh}
+.rueda{width:5vh;height:5vh;border:.55vh solid rgba(34,211,238,.25);border-top-color:var(--c);border-radius:50%;margin:3vh auto 0;animation:gira 1s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+
+/* marca fija arriba (música y radio) / que se desvanece (video) */
+#marca{position:fixed;left:3.6vw;top:4.6vh;height:9vh;z-index:5;transition:opacity 1s}
+
+/* 3 y 4 · música y radio */
+#portada{position:absolute;left:6.2vw;top:28vh;width:47vh;height:47vh;border-radius:3vh;border:.5vh solid var(--c);
+  box-shadow:0 0 6vh rgba(34,211,238,.5);background:#0b1b20 center/cover no-repeat;overflow:hidden}
+#portada.sin{background-image:url(icono.png);background-size:70%;background-color:#06161a}
+#datos{position:absolute;left:calc(6.2vw + 47vh + 5vw);right:6vw;top:37vh}
+#titulo{font-size:8vh;font-weight:700;line-height:1.12;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#artista{font-size:4.4vh;color:#c3ccd3;margin-top:1.6vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#origen{font-size:3.2vh;color:#8fa0aa;margin-top:1.4vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vivo{display:inline-block;margin-top:3vh;font-size:3.6vh;font-weight:700;color:var(--c);border:.4vh solid var(--c);border-radius:4vh;padding:.8vh 2.6vh}
+#barra{position:absolute;left:6.2vw;right:6.2vw;bottom:9vh}
+#pista{height:1.2vh;border-radius:1vh;background:rgba(255,255,255,.15)}
+#lleno{height:100%;width:0;border-radius:1vh;background:var(--c);box-shadow:0 0 2vh var(--c)}
+#tiempos{display:flex;justify-content:space-between;font-size:3vh;color:#aab6bf;margin-top:1.4vh}
+#sigue{position:absolute;right:6.2vw;bottom:16vh;font-size:3vh;color:#9fb0ba;text-align:right;max-width:40vw}
+#sigue b{display:block;color:#e6edf2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#carga{position:absolute;left:calc(6.2vw + 47vh - 7vh);top:calc(28vh + 47vh - 7vh);width:5vh;height:5vh}
+
+/* 6 · en pausa */
+#pausa{display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);z-index:4}
+#pausa div{width:20vh;height:20vh;border-radius:50%;border:.7vh solid var(--c);box-shadow:0 0 5vh rgba(34,211,238,.5);
+  display:flex;align-items:center;justify-content:center;gap:3vh}
+#pausa i{display:block;width:3vh;height:9vh;border-radius:.8vh;background:var(--c)}
+</style>
+</head>
+<body>
+<div id="fondo"></div>
+<video id="v" playsinline></video>
+
+<div id="musica" class="capa oculto">
+  <div id="portada"></div>
+  <div id="datos"><div id="titulo"></div><div id="artista"></div><div id="origen"></div><div id="vivo" class="oculto"></div></div>
+  <div id="sigue" class="oculto"><span id="sigueT"></span><b id="sigueN"></b></div>
+  <div id="barra"><div id="pista"><div id="lleno"></div></div><div id="tiempos"><span id="tAct">0:00</span><span id="tTot">0:00</span></div></div>
+  <div id="carga" class="rueda oculto"></div>
+</div>
+
+<div id="espera" class="capa">
+  <div class="caja"><img src="icono.png" alt=""><div class="nombre">🔥 Prometeo <span>Player</span></div>
+  <div id="frase"></div><div id="rueda" class="rueda"></div></div>
+</div>
+
+<img id="marca" class="oculto" src="../cast/marca.png" alt="">
+<div id="pausa" class="capa oculto"><div><i></i><i></i></div></div>
+
+<script>
+/* Textos en el idioma del teléfono que transmite (llega desde Prometeo). Si no llega, el del TV. */
+var TXT={
+  es:{frase:'Listo para transmitir desde tu teléfono', vivo:'● EN VIVO', sigue:'Siguiente'},
+  en:{frase:'Ready to cast from your phone', vivo:'● LIVE', sigue:'Up next'},
+  pt:{frase:'Pronto para transmitir do seu celular', vivo:'● AO VIVO', sigue:'A seguir'},
+  fr:{frase:'Prêt à diffuser depuis votre téléphone', vivo:'● EN DIRECT', sigue:'À suivre'}
+};
+var NS='urn:x-cast:com.prometeo.player';
+var idioma=elegirIdioma(navigator.language);
+function elegirIdioma(l){ l=String(l||'').slice(0,2).toLowerCase(); return TXT[l]? l : 'en'; }
+function T(k){ return (TXT[idioma]||TXT.en)[k]; }
+function $(id){ return document.getElementById(id); }
+function ver(el, si){ el.classList.toggle('oculto', !si); }
+function reloj(s){ s=Math.max(0, Math.floor(s||0)); var h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60;
+  return (h? h+':'+(m<10?'0':'') : '')+m+':'+(x<10?'0':'')+x; }
+
+var cd={};            /* lo que manda Prometeo con cada cosa: k (music/radio/tv/video), lang, src, next, sub */
+var conectando=true;  /* 1 · al conectar: ruedita hasta que llegue algo (máx. 3 s) */
+var marcaHasta=0;     /* video: la marca se ve hasta este momento (4 s al empezar) */
+var ultimoEstado='';
+
+function pintarEspera(){
+  $('frase').textContent=conectando? '' : T('frase');
+  ver($('rueda'), conectando);
+}
+setTimeout(function(){ conectando=false; pintar(); }, 3000);
+
+function pintar(){
+  var pm=window.cast && cast.framework ? cast.framework.CastReceiverContext.getInstance().getPlayerManager() : null;
+  var st=pm? pm.getPlayerState() : 'IDLE';
+  var mi=pm? pm.getMediaInformation() : null;
+  var hay=!!mi && st!=='IDLE';
+  var k=cd.k || (mi && mi.metadata && mi.metadata.metadataType===1 ? 'video' : 'music');
+  var esVideo=hay && (k==='video' || k==='tv');
+  var vivo=hay && (k==='radio' || k==='tv' || (mi && mi.streamType==='LIVE'));
+  document.body.classList.toggle('video', esVideo);
+
+  /* 1 y 2 · sin nada sonando */
+  ver($('espera'), !hay);
+  pintarEspera();
+
+  /* 3 y 4 · música / radio */
+  ver($('musica'), hay && !esVideo);
+  if(hay && !esVideo){
+    var md=mi.metadata||{};
+    $('titulo').textContent=md.title||'';
+    $('artista').textContent=(k==='radio')? (cd.sub||'') : (md.artist||md.subtitle||'');
+    $('origen').textContent=(k==='radio')? '' : (cd.src||'');
+    var img=(md.images && md.images[0] && md.images[0].url)||'';
+    var p=$('portada');
+    if(p._img!==img){ p._img=img; p.classList.toggle('sin', !img); p.style.backgroundImage=img? 'url("'+img.replace(/"/g,'%22')+'")' : ''; }
+    ver($('vivo'), vivo); $('vivo').textContent=T('vivo');
+    ver($('barra'), !vivo);
+    if(!vivo){
+      var a=pm.getCurrentTimeSec(), d=pm.getDurationSec();
+      if(!(d>0) && mi.duration) d=mi.duration;
+      $('lleno').style.width=(d>0? Math.min(100, a/d*100) : 0)+'%';
+      $('tAct').textContent=reloj(a); $('tTot').textContent=d>0? reloj(d) : '';
+    }
+    var nx=(k==='music' && cd.next)? String(cd.next) : '';
+    ver($('sigue'), !!nx); $('sigueT').textContent=T('sigue'); $('sigueN').textContent=nx;
+    ver($('carga'), st==='BUFFERING');
+  }
+
+  if(st!==ultimoEstado){
+    if(esVideo && st==='PLAYING' && (ultimoEstado==='BUFFERING' || ultimoEstado==='IDLE' || ultimoEstado==='')) marcaHasta=Date.now()+4000;
+    ultimoEstado=st;
+  }
+  /* marca: fija en música y radio; en video 4 s al empezar y mientras está en pausa */
+  var enPausa=hay && st==='PAUSED';
+  ver($('marca'), hay && (!esVideo || enPausa || Date.now()<marcaHasta));
+
+  /* 6 · en pausa (la radio y los canales en vivo también se pueden pausar) */
+  ver($('pausa'), enPausa);
+}
+
+if(window.cast && cast.framework){
+  var ctx=cast.framework.CastReceiverContext.getInstance();
+  var pm=ctx.getPlayerManager();
+  pm.setMediaElement($('v'));
+  /* cada cosa que manda Prometeo trae sus datos (idioma, siguiente, origen, país) */
+  pm.setMessageInterceptor(cast.framework.messages.MessageType.LOAD, function(req){
+    var c=(req && req.media && req.media.customData) || {};
+    cd=c; if(c.lang) idioma=elegirIdioma(c.lang);
+    conectando=false; marcaHasta=Date.now()+4000;
+    return req;
+  });
+  ctx.addCustomMessageListener(NS, function(e){
+    var d=(e && e.data) || {};
+    if(typeof d==='string'){ try{ d=JSON.parse(d); }catch(x){ d={}; } }
+    if(d.lang){ idioma=elegirIdioma(d.lang); conectando=false; }
+    if(d.next!==undefined) cd.next=d.next;
+    pintar();
+  });
+  var E=cast.framework.events.EventType;
+  [E.PLAYER_LOAD_COMPLETE, E.PLAYING, E.PAUSE, E.BUFFERING, E.MEDIA_FINISHED, E.ENDED, E.ERROR, E.REQUEST_STOP].forEach(function(t){
+    if(t) pm.addEventListener(t, function(){ pintar(); });
+  });
+  var op=new cast.framework.CastReceiverOptions();
+  op.customNamespaces={}; op.customNamespaces[NS]=cast.framework.system.MessageType.JSON;
+  op.statusText='Prometeo Player';
+  ctx.start(op);
+}
+setInterval(pintar, 500);
+pintar();
+</script>
+</body>
+</html>
