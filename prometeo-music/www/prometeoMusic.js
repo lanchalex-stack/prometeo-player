@@ -55,7 +55,11 @@ module.exports = {
     /* ---- Chromecast ---- */
     castAvailable: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'castAvailable', []); }); },
     castScan: function (on) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'castScan', [on !== false]); }); },
-    castConnect: function (id) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'castConnect', [id]); }); },
+    castConnect: function (id, lang, sim) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'castConnect', [id, lang || '', !!sim]); }); },
+    /* V51: mensaje al receptor propio (p. ej. «Siguiente: …» al día) */
+    /* V51: ⭐ pendientes del widget */
+    widgetFavs: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'widgetFavs', []); }); },
+    castMsg: function (o) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'castMsg', [o]); }); },
     castDisconnect: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'castDisconnect', []); }); },
     /** o = {kind:'music'|'radio'|'tv', url | mid+ext+mime, title, artist, pos, dur} */
     castLoad: function (o) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'castLoad', [o]); }); },
@@ -126,7 +130,8 @@ module.exports = {
     /** selector de archivos de Android (varias canciones): [{uri, name, size, mime, mid}] */
     pickAudio: function () { return call('pickAudio'); },
     /** permitir una carpeta o memoria USB (vol = nombre de la memoria): devuelve el permiso (tree) */
-    pickTree: function (vol) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'pickTree', [vol || '']); }); },
+    pickTree: function (vol, initial) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'pickTree', [vol || '', initial || '']); }); },
+    findRenamed: function (o) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'findRenamed', [o || {}]); }); },
     /** canciones dentro de una carpeta permitida: [{uri, name, size, mime, folder}] */
     listTree: function (tree, withLyr) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'listTree', [tree, !!withLyr]); }); },
     releaseUri: function (uri) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'releaseUri', [uri]); }); },

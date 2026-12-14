@@ -131,7 +131,9 @@ final class Library {
                 if (dirs != null) {
                     for (int i = 0; i < dirs.length(); i++) {
                         JSONObject o = dirs.optJSONObject(i);
-                        if (o == null || !name.equals(o.optString("vol", PRIMARY))) continue;
+                        /* v51-10b: "*" = no se sabe en qué memoria está (canciones viejas con vol vacío): mirar en todas */
+                        String ov = o == null ? "" : o.optString("vol", PRIMARY);
+                        if (o == null || !("*".equals(ov) || name.equals(ov))) continue;
                         String rel = o.optString("rel", "");
                         if (rel.contains("..")) continue;
                         File f = new File(root, rel);
@@ -245,6 +247,57 @@ final class Library {
             } finally { if (c != null) c.close(); }
         }
         return out;
+    }
+
+    /** v51-12 (boceto 📁 opción A): una canción elegida SUELTA en la tarjeta SD ya no abre (¿la renombraste?).
+     *  Si hay permiso para mirar su carpeta, busca ahí un archivo de audio del MISMO tamaño exacto (solo lee, no toca nada).
+     *  Devuelve {uri, name} si hay exactamente uno; {need:"tree", folder, initial} si falta el permiso de la carpeta;
+     *  {none:true} si no hay ninguno; {many:n} si hay varios (no se adivina). */
+    static JSONObject findRenamed(Context ctx, String uriStr, long size) throws JSONException {
+        JSONObject o = new JSONObject();
+        Uri u = Uri.parse(uriStr);
+        String auth = u.getAuthority(), docId;
+        try { docId = DocumentsContract.getDocumentId(u); } catch (Exception e) { o.put("none", true); o.put("why", "sinId"); return o; }
+        int colon = docId.indexOf(':');
+        if (auth == null || colon < 0 || size <= 0) { o.put("none", true); o.put("why", "noSD"); return o; }
+        int slash = docId.lastIndexOf('/');
+        String parent = slash > colon ? docId.substring(0, slash) : docId.substring(0, colon + 1);
+        String rel = parent.substring(colon + 1);
+        String folder = rel.isEmpty() ? "" : rel.substring(rel.lastIndexOf('/') + 1);
+        /* ¿hay una carpeta con permiso que incluya la carpeta de esta canción? */
+        Uri tree = null;
+        try {
+            for (UriPermission p : ctx.getContentResolver().getPersistedUriPermissions()) {
+                Uri pu = p.getUri();
+                if (!p.isReadPermission() || !auth.equals(pu.getAuthority()) || !DocumentsContract.isTreeUri(pu)) continue;
+                String tid = DocumentsContract.getTreeDocumentId(pu);
+                if (parent.equals(tid) || parent.startsWith(tid.endsWith(":") ? tid : tid + "/")) { tree = pu; break; }
+            }
+        } catch (Exception ignored) { }
+        if (tree == null) {
+            o.put("need", "tree"); o.put("folder", folder);
+            o.put("initial", DocumentsContract.buildDocumentUri(auth, parent).toString());
+            return o;
+        }
+        String[] cols = { DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE };
+        String hitId = null, hitName = null; int hits = 0;
+        Cursor c = null;
+        try {
+            c = ctx.getContentResolver().query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent), cols, null, null, null);
+            while (c != null && c.moveToNext()) {
+                String id = c.getString(0), name = c.isNull(1) ? "" : c.getString(1), mime = c.isNull(2) ? "" : c.getString(2);
+                long sz = c.isNull(3) ? -1 : c.getLong(3);
+                if (id == null || id.equals(docId) || sz != size || DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) continue;
+                if (!((mime != null && mime.startsWith("audio/")) || isAudioName(name))) continue;
+                hits++; hitId = id; hitName = name;
+            }
+        } catch (Exception e) { o.put("none", true); o.put("why", "lista"); return o; }
+        finally { if (c != null) c.close(); }
+        if (hits == 1) { o.put("uri", DocumentsContract.buildDocumentUriUsingTree(tree, hitId).toString()); o.put("name", hitName); o.put("folder", folder); }
+        else if (hits > 1) { o.put("many", hits); o.put("folder", folder); }
+        else { o.put("none", true); o.put("folder", folder); }
+        return o;
     }
 
     /** Solo se pueden abrir archivos (o carpetas) que el usuario eligió con el selector de Android */

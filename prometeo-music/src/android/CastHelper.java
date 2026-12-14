@@ -10,6 +10,7 @@ import android.os.PowerManager;
 import androidx.mediarouter.media.MediaRouteSelector;
 import androidx.mediarouter.media.MediaRouter;
 
+import com.google.android.gms.cast.CastMediaControlIntent;
 import com.google.android.gms.cast.MediaInfo;
 import com.google.android.gms.cast.MediaLoadRequestData;
 import com.google.android.gms.cast.MediaMetadata;
@@ -40,8 +41,55 @@ final class CastHelper {
     private CastContext cc;
     private boolean failed = false;
     private MediaRouter router;
-    private MediaRouteSelector selector;
+    private MediaRouteSelector selector;      /* v50-2: TODOS los Chromecast (los que aceptan el reproductor de Google) */
+    private MediaRouteSelector selPrometeo;   /* v50-2: los que además aceptan el receptor de Prometeo (logo 🔥) */
+    private MediaRouteSelector selPropio;     /* V51: los que aceptan el receptor PROPIO (lo dibuja Prometeo) */
+    static final String NS = "urn:x-cast:com.prometeo.player";   /* V51: canal para hablar con el receptor propio */
+    private String lang = "";                 /* V51: idioma del teléfono (para la frase y «EN VIVO» en el TV) */
+    private static final String RECEPTOR_GOOGLE = CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID;
     private boolean scanning = false;
+    private String receptorActual = CastOptionsProvider.RECEPTOR_PROPIO;
+    /* V50 plan B: si el TV no carga la página propia, reconectar sola con el respaldo (730DF20B) y, si no, con Google */
+    private String planRuta = null;          /* id del TV al que se está conectando */
+    private String planSig = null;           /* receptor que toca si este falla (null = ninguno) */
+    private boolean planCambiando = false;   /* true mientras se cambia de receptor (no avisar «desconectado» a la app) */
+    private boolean planEsperaHola = false;  /* página propia arrancada, esperando que conteste */
+    private boolean simularCaida = false;    /* 🧪 Diagnóstico: hacer como si GitHub estuviera caído */
+    private boolean planArranco = false;     /* llegó alguna respuesta de Google (empezó o falló la sesión) */
+    /* v51-8: el cambio de receptor espera a que el Chromecast cierre DE VERDAD la sesión anterior (antes: 1,2 s fijos,
+       y el TV ignoraba la orden y volvía a abrir la página propia) */
+    private String planPendiente = null;     /* receptor al que hay que pasar en cuanto el TV quede libre */
+    private int planBuscar = 0;              /* intentos de encontrar otra vez el TV en la lista */
+    private final Runnable planCambiar = new Runnable() { @Override public void run() { planSoltarYElegir(); } };
+    private final Runnable planElegir = new Runnable() { @Override public void run() { planElegirTv(); } };
+    /* v51-9: durante el plan B el teléfono BUSCA TVs activamente (como con la lista «Transmitir a…» abierta).
+       Sin búsqueda, Google no prepara la conexión con el otro receptor: el TV quedaba elegido y nunca abría nada. */
+    private boolean planBuscando = false;
+    private long planBuscaDesde = 0;
+    private final MediaRouter.Callback planRouterCb = new MediaRouter.Callback() { };
+    private void planBusqueda(boolean on) {
+        if (router == null || selector == null) return;
+        try {
+            if (on && !planBuscando) {
+                router.addCallback(selector, planRouterCb, MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN | MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY);
+                planBuscando = true; planBuscaDesde = android.os.SystemClock.elapsedRealtime();
+                paso("buscando el TV…");
+            } else if (!on && planBuscando) { router.removeCallback(planRouterCb); planBuscando = false; }
+        } catch (Exception ignored) { }
+    }
+    private final Runnable planSinHola = new Runnable() { @Override public void run() {
+        if (!planEsperaHola) return; planEsperaHola = false; planB("sinRespuesta");
+    } };
+    /* si el TV ni siquiera empieza (ni bien ni mal) en 15 s → también plan B */
+    private final Runnable planNoEmpezo = new Runnable() { @Override public void run() {
+        if (planArranco || planRuta == null) return;
+        if (!planB("noEmpezo")) {
+            paso("ningún receptor abrió en el TV");
+            /* soltar el TV que quedó elegido sin sesión, para que la próxima conexión empiece limpia */
+            try { MediaRouter.RouteInfo sel = router.getSelectedRoute(); if (sel != null && !sel.isDefault()) router.unselect(MediaRouter.UNSELECT_REASON_STOPPED); } catch (Exception ignored) { }
+            planCambiando = false; planBusqueda(false); state("failed", null);
+        }
+    } };
     private CastServer server;
     private RemoteMediaClient rmc;
     private volatile boolean sentSubs = false;
@@ -63,7 +111,17 @@ final class CastHelper {
         if (cc != null || failed) return;
         try {
             cc = CastContext.getSharedInstance(act);
-            selector = cc.getMergedSelector();
+            /* v50-2: buscar con las dos «llaves»: un TV como el Vizio (Chromecast integrado) no acepta el receptor
+               de Prometeo pero sí el de Google; así sale en la lista igual que los demás (opción A: sin marcas). */
+            selPropio = new MediaRouteSelector.Builder()
+                    .addControlCategory(CastMediaControlIntent.categoryForCast(CastOptionsProvider.RECEPTOR_PROPIO)).build();
+            selPrometeo = new MediaRouteSelector.Builder()
+                    .addControlCategory(CastMediaControlIntent.categoryForCast(CastOptionsProvider.RECEPTOR_PROMETEO)).build();
+            /* V51: tres llaves: receptor propio → estilo de la V50 → reproductor de Google (todos salen en la lista) */
+            selector = new MediaRouteSelector.Builder()
+                    .addControlCategory(CastMediaControlIntent.categoryForCast(CastOptionsProvider.RECEPTOR_PROPIO))
+                    .addControlCategory(CastMediaControlIntent.categoryForCast(CastOptionsProvider.RECEPTOR_PROMETEO))
+                    .addControlCategory(CastMediaControlIntent.categoryForCast(RECEPTOR_GOOGLE)).build();
             router = MediaRouter.getInstance(act);
             cc.getSessionManager().addSessionManagerListener(sessionListener, CastSession.class);
             CastSession cur = cc.getSessionManager().getCurrentCastSession();
@@ -111,27 +169,173 @@ final class CastHelper {
         emit(o);
     }
 
-    boolean connect(String id) {
+    boolean connect(String id) { return connect(id, ""); }
+
+    boolean connect(String id, String phoneLang) { return connect(id, phoneLang, false); }
+
+    boolean connect(String id, String phoneLang, boolean simular) {
         init();
+        simularCaida = simular;
+        if (phoneLang != null && !phoneLang.isEmpty()) lang = phoneLang;
         if (router == null) return false;
         for (MediaRouter.RouteInfo r : router.getRoutes()) {
-            if (r.getId().equals(id)) { r.select(); return true; }
+            if (r.getId().equals(id)) {
+                /* v50-2: Prometeo decide solo: con logo si el TV acepta su receptor; si no, el reproductor de Google. */
+                /* V51: el propio si el TV lo acepta; si no, el estilo de la V50; si tampoco, el de Google */
+                String app = (selPropio != null && r.matchesSelector(selPropio)) ? CastOptionsProvider.RECEPTOR_PROPIO
+                        : (selPrometeo != null && r.matchesSelector(selPrometeo)) ? CastOptionsProvider.RECEPTOR_PROMETEO : RECEPTOR_GOOGLE;
+                planRuta = id; planEsperaHola = false; h.removeCallbacks(planSinHola);
+                planSig = CastOptionsProvider.RECEPTOR_PROPIO.equals(app) ? CastOptionsProvider.RECEPTOR_PROMETEO
+                        : CastOptionsProvider.RECEPTOR_PROMETEO.equals(app) ? RECEPTOR_GOOGLE : null;
+                usar(app);
+                planArranco = false; h.removeCallbacks(planNoEmpezo); h.postDelayed(planNoEmpezo, 15000);
+                r.select(); return true;
+            }
         }
         return false;
     }
 
+    private boolean usar(String app) {
+        try { if (!app.equals(receptorActual)) { cc.setReceiverApplicationId(app); receptorActual = app; } return true; }
+        catch (Throwable e) { paso("no se pudo cambiar de receptor (" + e.getClass().getSimpleName() + ")"); return false; }
+    }
+
+    /* v51-8: cada paso del plan B queda en 🩺 Diagnóstico › Chromecast */
+    private void paso(String txt) {
+        JSONObject o = new JSONObject();
+        try { o.put("type", "castPlanPaso"); o.put("txt", txt); } catch (Exception ignored) { }
+        emit(o);
+    }
+    private static String nombreReceptor(String app) {
+        return CastOptionsProvider.RECEPTOR_PROPIO.equals(app) ? "página de Prometeo"
+             : CastOptionsProvider.RECEPTOR_PROMETEO.equals(app) ? "logo de Prometeo"
+             : RECEPTOR_GOOGLE.equals(app) ? "Google" : String.valueOf(app);
+    }
+
+    /* Plan B: el receptor de ahora no sirvió → probar el siguiente en el mismo TV, sin que la app vea «desconectado».
+       v51-8: 1) cerrar la sesión y ESPERAR a que el TV avise que cerró (onSessionEnded; tope 6 s);
+              2) soltar el TV en el router si sigue elegido; 3) buscarlo otra vez en la lista y elegirlo con el otro receptor. */
+    private boolean planB(String porque) {
+        if (planSig == null || planRuta == null || router == null) return false;
+        final String app = planSig;
+        planSig = RECEPTOR_GOOGLE.equals(app) ? null : RECEPTOR_GOOGLE;
+        planCambiando = true; simularCaida = false; planEsperaHola = false;
+        h.removeCallbacks(planSinHola); h.removeCallbacks(planNoEmpezo); h.removeCallbacks(planCambiar); h.removeCallbacks(planElegir);
+        JSONObject o = new JSONObject();
+        try { o.put("type", "castPlanB"); o.put("why", porque); o.put("to", RECEPTOR_GOOGLE.equals(app) ? "google" : "respaldo"); } catch (Exception ignored) { }
+        emit(o);
+        planPendiente = app;
+        planBusqueda(true);
+        CastSession cur = null;
+        try { cur = cc.getSessionManager().getCurrentCastSession(); } catch (Exception ignored) { }
+        if (cur != null) {
+            paso("cerrando la sesión en el TV…");
+            try { cc.getSessionManager().endCurrentSession(true); } catch (Exception ignored) { }
+            h.postDelayed(planCambiar, 6000);     /* si el TV nunca avisa que cerró */
+        } else {
+            h.postDelayed(planCambiar, 800);      /* no había sesión (el TV ni empezó): seguir enseguida */
+        }
+        return true;
+    }
+
+    private void planSoltarYElegir() {
+        if (planPendiente == null || router == null) return;
+        h.removeCallbacks(planCambiar);
+        boolean soltar = false;
+        try { MediaRouter.RouteInfo sel = router.getSelectedRoute(); soltar = sel != null && !sel.isDefault(); } catch (Exception ignored) { }
+        if (soltar) {
+            paso("soltando el TV…");
+            try { router.unselect(MediaRouter.UNSELECT_REASON_STOPPED); } catch (Exception ignored) { }
+        }
+        planBuscar = 0;
+        h.removeCallbacks(planElegir); h.postDelayed(planElegir, soltar ? 1500 : 500);
+    }
+
+    private void planElegirTv() {
+        if (planPendiente == null || router == null || planRuta == null) return;
+        MediaRouter.RouteInfo tv = null;
+        try { for (MediaRouter.RouteInfo r : router.getRoutes()) if (r.getId().equals(planRuta)) { tv = r; break; } } catch (Exception ignored) { }
+        long buscando = android.os.SystemClock.elapsedRealtime() - planBuscaDesde;
+        if (tv != null && tv.isEnabled() && buscando < 3000) { h.postDelayed(planElegir, 3000 - buscando); return; }
+        if (tv == null || !tv.isEnabled()) {
+            /* el TV a veces sale un momento de la lista al soltarlo: buscarlo hasta 8 s */
+            if (++planBuscar <= 16) { h.postDelayed(planElegir, 500); return; }
+            paso("el TV no volvió a la lista");
+            planPendiente = null; planCambiando = false; planBusqueda(false); state("failed", null); return;
+        }
+        final String app = planPendiente; planPendiente = null;
+        if (!usar(app)) { planCambiando = false; planBusqueda(false); state("failed", null); return; }
+        paso("conectando con el " + nombreReceptor(app) + "…");
+        planArranco = false; h.removeCallbacks(planNoEmpezo); h.postDelayed(planNoEmpezo, 15000);
+        tv.select();
+    }
+
     void disconnect() {
+        planSig = null; planRuta = null; planEsperaHola = false; planPendiente = null; planCambiando = false; planBusqueda(false);
+        h.removeCallbacks(planSinHola); h.removeCallbacks(planNoEmpezo); h.removeCallbacks(planCambiar); h.removeCallbacks(planElegir);
         if (cc == null) return;
         try { cc.getSessionManager().endCurrentSession(true); } catch (Exception ignored) { }
     }
 
+    /* v51-7: portada metida dentro del archivo (MP3/M4A/FLAC…), reducida a 600 px como la que saca la app. Solo lee. */
+    private byte[] portadaDelArchivo(String uri, long mid) {
+        android.media.MediaMetadataRetriever mr = new android.media.MediaMetadataRetriever();
+        try {
+            android.net.Uri u = !uri.isEmpty() ? android.net.Uri.parse(uri)
+                    : mid >= 0 ? android.content.ContentUris.withAppendedId(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mid) : null;
+            if (u == null) return null;
+            mr.setDataSource(act, u);
+            byte[] b = mr.getEmbeddedPicture();
+            if (b == null || b.length == 0) return null;
+            android.graphics.BitmapFactory.Options op = new android.graphics.BitmapFactory.Options();
+            op.inJustDecodeBounds = true; android.graphics.BitmapFactory.decodeByteArray(b, 0, b.length, op);
+            int big = Math.max(op.outWidth, op.outHeight), sample = 1;
+            while (big / (sample * 2) >= 600) sample *= 2;
+            op = new android.graphics.BitmapFactory.Options(); op.inSampleSize = sample;
+            android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(b, 0, b.length, op);
+            if (bm == null) return null;
+            int w = bm.getWidth(), h2 = bm.getHeight(); float k = Math.min(1f, 600f / Math.max(w, h2));
+            if (k < 1f) { android.graphics.Bitmap sc = android.graphics.Bitmap.createScaledBitmap(bm, Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h2 * k)), true); if (sc != bm) bm.recycle(); bm = sc; }
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out); bm.recycle();
+            return out.toByteArray();
+        } catch (Throwable e) { return null; }
+        finally { try { mr.release(); } catch (Throwable ignored) { } }
+    }
+
     /* ---------------- sesión ---------------- */
     private final SessionManagerListener<CastSession> sessionListener = new SessionManagerListener<CastSession>() {
-        @Override public void onSessionStarting(CastSession s) { state("connecting", s); }
-        @Override public void onSessionStarted(CastSession s, String id) { attach(s); state("connected", s); }
-        @Override public void onSessionStartFailed(CastSession s, int err) { state("failed", s); }
+        @Override public void onSessionStarting(CastSession s) { if (planCambiando) paso("el TV está abriendo el receptor…"); else state("connecting", s); }
+        @Override public void onSessionStarted(CastSession s, String id) {
+            planArranco = true; h.removeCallbacks(planNoEmpezo); planBusqueda(false);
+            attach(s);
+            /* v51-8: anotar qué receptor abrió de verdad el TV (para ver si el cambio funcionó) */
+            String abierto = null;
+            try { abierto = s.getApplicationMetadata() == null ? null : s.getApplicationMetadata().getApplicationId(); } catch (Exception ignored) { }
+            if (abierto != null) {
+                if (planCambiando || !abierto.equals(receptorActual)) paso("el TV abrió: " + nombreReceptor(abierto));
+                if (!abierto.equals(receptorActual)) receptorActual = abierto;
+            }
+            /* plan B: la página propia tiene que contestar «hola»; mientras tanto la app sigue en «Conectando…» */
+            if (CastOptionsProvider.RECEPTOR_PROPIO.equals(receptorActual) && planSig != null) {
+                planEsperaHola = true; h.removeCallbacks(planSinHola); h.postDelayed(planSinHola, 10000);
+                /* 🧪 «Probar plan B»: no se pregunta «hola» → como si la página no contestara */
+                if (!simularCaida) { JSONObject m = new JSONObject(); try { m.put("hola", 1); } catch (Exception ignored) { } message(m); }
+                return;
+            }
+            planCambiando = false; state("connected", s);
+        }
+        @Override public void onSessionStartFailed(CastSession s, int err) {
+            planArranco = true; h.removeCallbacks(planNoEmpezo);
+            if (planB("noArranco" + err)) return;
+            if (planCambiando) paso("ningún receptor abrió en el TV (código " + err + ")");
+            planCambiando = false; planBusqueda(false); state("failed", s);
+        }
         @Override public void onSessionEnding(CastSession s) { }
-        @Override public void onSessionEnded(CastSession s, int err) { detach(); state("disconnected", s, err); }
+        @Override public void onSessionEnded(CastSession s, int err) {
+            detach();
+            /* v51-8: el TV ya cerró la sesión anterior → ahora sí cambiar de receptor */
+            if (planCambiando) { if (planPendiente != null) { h.removeCallbacks(planCambiar); h.postDelayed(planCambiar, 700); } return; } planEsperaHola = false; h.removeCallbacks(planSinHola); state("disconnected", s, err); }
         @Override public void onSessionResuming(CastSession s, String id) { }
         @Override public void onSessionResumed(CastSession s, boolean wasSuspended) { attach(s); state("connected", s); }
         @Override public void onSessionResumeFailed(CastSession s, int err) { detach(); state("disconnected", s, err); }
@@ -160,7 +364,41 @@ final class CastHelper {
         @Override public void onProgressUpdated(long pos, long dur) { emitStatus(pos, dur); }
     };
 
+    /* V51: mensajito al receptor propio (idioma, «Siguiente»). A los otros receptores no se les manda nada. */
+    void message(JSONObject o) {
+        if (o == null || cc == null) return;
+        try {
+            if (o.has("lang")) lang = o.optString("lang", lang);
+            if (!CastOptionsProvider.RECEPTOR_PROPIO.equals(receptorActual)) return;
+            CastSession s = cc.getSessionManager().getCurrentCastSession();
+            if (s != null && s.isConnected()) s.sendMessage(NS, o.toString());
+        } catch (Throwable ignored) { }
+    }
+
+    /* V51-3: lo que el receptor propio le cuenta al teléfono (sonando, en pausa, error, «inicio» = la página arrancó)
+       → 🩺 Diagnóstico. Solo viaja dentro de tu Wi-Fi. */
+    private final com.google.android.gms.cast.Cast.MessageReceivedCallback rxCb = new com.google.android.gms.cast.Cast.MessageReceivedCallback() {
+        @Override public void onMessageReceived(com.google.android.gms.cast.CastDevice d, String ns, String msg) {
+            JSONObject o = new JSONObject();
+            try { o.put("type", "castRx"); o.put("msg", msg == null ? "" : (msg.length() > 300 ? msg.substring(0, 300) : msg)); } catch (Exception ignored) { }
+            emit(o);
+            /* plan B: la página propia contestó → todo bien, ahora sí «conectado» */
+            if (planEsperaHola && !simularCaida) {
+                planEsperaHola = false; h.removeCallbacks(planSinHola);
+                final CastSession cs = cc == null ? null : cc.getSessionManager().getCurrentCastSession();
+                h.post(new Runnable() { @Override public void run() { planCambiando = false; state("connected", cs); } });
+            }
+        }
+    };
+    private CastSession rxSession;
+
     private void attach(CastSession s) {
+        if (s != rxSession) {
+            try { if (rxSession != null) rxSession.removeMessageReceivedCallbacks(NS); } catch (Throwable ignored) { }
+            rxSession = null;
+            try { s.setMessageReceivedCallbacks(NS, rxCb); rxSession = s; } catch (Throwable ignored) { }
+        }
+        if (!lang.isEmpty()) { JSONObject m = new JSONObject(); try { m.put("lang", lang); } catch (Exception ignored) { } message(m); }
         RemoteMediaClient c = s.getRemoteMediaClient();
         if (c == rmc) return;
         detachClient();
@@ -174,6 +412,8 @@ final class CastHelper {
     }
 
     private void detach() {
+        try { if (rxSession != null) rxSession.removeMessageReceivedCallbacks(NS); } catch (Throwable ignored) { }
+        rxSession = null;
         detachClient();
         if (server != null) { server.stop(); server = null; }
         keepAwake(false);
@@ -244,6 +484,11 @@ final class CastHelper {
                     int c = art.indexOf(',');
                     if (art.startsWith("data:") && c > 0) art = art.substring(c + 1);
                     String u = server.urlForArt(android.util.Base64.decode(art, android.util.Base64.DEFAULT));
+                    if (u != null) o.put("image", u);
+                } else if (art.isEmpty() && o.optBoolean("artFile", false) && "music".equals(kind) && server != null) {
+                    /* v51-7: con la app en segundo plano la portada la saca Android del archivo (SD/USB o teléfono) */
+                    byte[] pic = portadaDelArchivo(o.optString("uri", ""), o.optLong("mid", -1));
+                    String u = pic == null ? null : server.urlForArt(pic);
                     if (u != null) o.put("image", u);
                 } else if (logo.matches("(?i)^https?://\\S{4,}$")) {
                     String u = (relay && server != null) ? server.relayFor(logo, "jpg") : logo;
@@ -373,6 +618,13 @@ final class CastHelper {
                 .setContentType(mime)
                 .setMetadata(md);
         if (music && o.optLong("dur", 0) > 0) mb.setStreamDuration(o.optLong("dur"));
+        /* V51: datos para lo que dibuja el receptor propio (tipo, idioma, de dónde suena, «Siguiente», país). Nada privado. */
+        try {
+            JSONObject cd = o.optJSONObject("cd"); if (cd == null) cd = new JSONObject();
+            cd.put("k", kind);
+            if (cd.optString("lang", "").isEmpty() && !lang.isEmpty()) cd.put("lang", lang); else if (!cd.optString("lang", "").isEmpty()) lang = cd.optString("lang");
+            mb.setCustomData(cd);
+        } catch (Exception ignored) { }
         String subUrl = o.optString("subUrl", "");
         sentSubs = video && !subUrl.isEmpty();
         if (video && !subUrl.isEmpty()) {

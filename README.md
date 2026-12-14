@@ -16,6 +16,17 @@
 
 ---
 
+## ✨ Novedades de la V50
+
+- 📺 **Prometeo en tu TV con su propia pantalla:** al transmitir, el TV muestra la marca 🔥 Prometeo Player, la portada, el fondo con los colores de la canción, la barra cian y «Siguiente». Funciona con cualquier TV con Chromecast de tu casa.
+- 🎤 **La letra en el TV:** si en «Ahora» tienes la vista 📝 Letra, el TV también la muestra, línea por línea. Con ⏱ **Tiempo de la letra** la adelantas o atrasas medio segundo si va desfasada.
+- 📡 **Canales con su logo en el TV:** al poner o cambiar de canal sale abajo una franja con el logo, el nombre y «● EN VIVO».
+- 🛟 **Modo sencillo:** si un día el TV no puede abrir la página de Prometeo, sigue sonando igual con el nombre y el logo, y te avisa que la letra solo se ve en el teléfono.
+- 🪟 **Widgets sin abrir la app:** ⏮ ▶ ⏭, tus radios, 🔀 y ⭐ funcionan con Prometeo cerrado.
+- 👋 **Cerrar es cerrar:** si cierras Prometeo deslizándola, también se apaga lo que suena en el TV. En el carro sigue sonando.
+- 💾 **Tarjeta SD + TV:** con la pantalla apagada, las canciones de la SD pasan solas a la siguiente, con su portada.
+- ✏️ **Canciones renombradas en la SD:** si le cambias el nombre a un archivo, sigue en sus playlists, en su lugar (la primera vez te pide permiso para mirar la carpeta).
+
 ## ✨ Novedades de la V49
 
 - ☁️ **Mi servidor**: escucha tu propia música desde **Navidrome** y servidores compatibles (Subsonic), con artistas, álbumes, playlists y 🔍 Buscar. Tu clave se guarda cifrada en el teléfono y solo va a tu servidor. Si lo desconectas, Prometeo no le pide nada; si se cae la conexión, se queda en silencio con un aviso.

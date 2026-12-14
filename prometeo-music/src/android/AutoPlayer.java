@@ -334,6 +334,7 @@ final class AutoPlayer {
             try { art = m >= 0 ? AutoArt.songArt(app, m, 320) : AutoArt.songArt(app, Uri.parse(song.optString("u")), 320); } catch (Exception ignored) { }
             artUri = m >= 0 ? AutoArt.song(app, m, acc) : AutoArt.cover(app, "note", acc);
             if (art == null) art = AutoArt.skinCover("note", acc, 320);
+            try { PrometeoWidgets.setCover(app, art); } catch (Exception ignored) { }   /* V51: la portada también en el widget */
             RadioService.art = art;
             RadioService.startMusic(app, song.optString("t"), song.optString("a"), p.getPlayWhenReady());
             AutoService.setLive(null, false);
@@ -367,6 +368,7 @@ final class AutoPlayer {
 
     private static void state() {
         if (p == null) return;
+        widgetSoon();
         MediaSession s = AutoService.shared(app);
         boolean radio = radioId != null;
         boolean pwr = p.getPlayWhenReady();
@@ -467,6 +469,131 @@ final class AutoPlayer {
         } }, 30000);
     }
 
+    /* ================= V51 · 🪟 widgets sin abrir la app (boceto aprobado 11 dic, opciones A y A) =================
+       Con Prometeo cerrado, los botones de los widgets tocan aquí mismo (el mismo reproductor del carro), con lo último
+       que oíste. Al abrir Prometeo, la app sigue desde el mismo segundo (autoHandoff). Nada suena solo. */
+    static boolean fromWidget = false;
+    private static final String WPREFS = "prometeo_widgets";
+
+    /** Una orden de un widget con la app cerrada. false = no se puede sin la app (recién instalada): hay que abrirla */
+    static boolean widget(Context ctx, String c, String a) {
+        if (Looper.myLooper() != Looper.getMainLooper()) return false;
+        app = ctx.getApplicationContext();
+        if (AutoService.catalog(app) == null) return false;   /* nunca se abrió Prometeo: no hay lista guardada */
+        h.removeCallbacks(idleStop);
+        switch (c == null ? "" : c) {
+            case "pp":
+                if (active()) { cmd(sounding() ? "pause" : "play"); break; }
+                if (AutoService.resumeInfo(app) == null) return false;
+                fromWidget = true; play("resume", false); break;
+            case "next": case "prev":
+                if (active()) { cmd(c); break; }
+                if (AutoService.resumeInfo(app) == null) return false;
+                fromWidget = true; play("resume", false); break;   /* recién «abierta»: que empiece a sonar (igual que la app) */
+            case "station": {
+                if (a == null || AutoService.station(app, a) == null) return false;
+                if (a.equals(radioId) && radioWanted) cmd("pause");
+                else { fromWidget = true; playRadio(a); }
+                break;
+            }
+            case "radioPP": {
+                if (radioId != null) { cmd(radioWanted ? "pause" : "play"); break; }
+                String id = app.getSharedPreferences(WPREFS, Context.MODE_PRIVATE).getString("lastSt", null);
+                if (id == null || AutoService.station(app, id) == null) id = lastRadio(app);
+                if (id == null || AutoService.station(app, id) == null) { List<JSONObject> rs = AutoService.radios(app); if (rs.isEmpty()) return false; id = rs.get(0).optString("id"); }
+                fromWidget = true; playRadio(id); break;
+            }
+            case "shuffle":
+                if (radioId != null) break;
+                if (AutoService.resolve(app, "mix") == null) return false;
+                fromWidget = true; play("mix", false); break;
+            case "fav": favToggle(); break;
+            default: return false;
+        }
+        widgetNow();
+        return true;
+    }
+
+    /** ¿suena (o quiere sonar)? En la radio, el ⏸ la detiene pero el reproductor queda «con ganas»: cuenta radioWanted */
+    private static boolean sounding() { return p != null && (radioId != null ? radioWanted : p.getPlayWhenReady()); }
+
+    /* ⭐ (opción A): se marca al instante en el widget y queda anotada; al abrir Prometeo entra a Favoritas */
+    private static String favKey() {
+        if (radioId != null) return "r:" + radioId;
+        if (q != null && at >= 0 && at < q.size()) return q.get(at).optString("id");
+        return null;
+    }
+    private static boolean favBase(String key) {
+        JSONObject c = AutoService.catalog(app);
+        if (c == null || key == null) return false;
+        if (key.startsWith("r:")) { JSONObject st = AutoService.station(app, key.substring(2)); return st != null && st.optBoolean("fav"); }
+        org.json.JSONArray f = c.optJSONArray("fav");
+        for (int i = 0; f != null && i < f.length(); i++) if (key.equals(f.optString(i))) return true;
+        return false;
+    }
+    static JSONObject favPending(Context ctx) {
+        try { return new JSONObject(ctx.getSharedPreferences(WPREFS, Context.MODE_PRIVATE).getString("favs", "{}")); } catch (Exception e) { return new JSONObject(); }
+    }
+    private static boolean isFav(String key) {
+        if (key == null) return false;
+        JSONObject pf = favPending(app);
+        return pf.has(key) ? pf.optBoolean(key) : favBase(key);
+    }
+    private static void favToggle() {
+        String key = favKey(); if (key == null) return;
+        boolean now = !isFav(key);
+        try {
+            JSONObject pf = favPending(app);
+            if (now == favBase(key)) pf.remove(key); else pf.put(key, now);   /* volver a como estaba = nada pendiente */
+            app.getSharedPreferences(WPREFS, Context.MODE_PRIVATE).edit().putString("favs", pf.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+    /** La app las aplica al abrirse y las borra */
+    static JSONObject takeFavs(Context ctx) {
+        JSONObject pf = favPending(ctx);
+        ctx.getSharedPreferences(WPREFS, Context.MODE_PRIVATE).edit().remove("favs").apply();
+        return pf;
+    }
+
+    /* lo que muestran los widgets mientras toca este reproductor (la app está cerrada) */
+    private static final Runnable wSync = new Runnable() { public void run() { widgetNow(); } };
+    private static void widgetSoon() { h.removeCallbacks(wSync); h.postDelayed(wSync, 250); }
+    static void widgetNow() {
+        if (app == null || PrometeoMusic.alive()) return;   /* con la app abierta, los widgets los pinta la app */
+        try {
+            JSONObject d = PrometeoWidgets.data(app);
+            if (p == null || !active()) { PrometeoWidgets.stopped(app); return; }
+            if (radioId != null) {
+                JSONObject st = AutoService.station(app, radioId);
+                JSONObject r = new JSONObject();
+                r.put("id", radioId).put("name", st == null ? "Radio" : st.optString("n")).put("song", "")
+                        .put("on", radioWanted).put("conn", radioWanted && !p.isPlaying()).put("fav", isFav("r:" + radioId));
+                String lg = st == null ? "" : st.optString("lg", ""); r.put("logo", lg.length() < 40000 ? lg : "");
+                d.put("kind", "radio").put("r", r);
+                if (radioWanted) app.getSharedPreferences(WPREFS, Context.MODE_PRIVATE).edit().putString("lastSt", radioId).apply();
+            } else {
+                JSONObject it = q.get(at), m = new JSONObject();
+                long dur = p.getDuration(); if (dur <= 0) dur = it.optLong("d", 0);
+                m.put("t", it.optString("t")).put("a", it.optString("a")).put("on", p.getPlayWhenReady() && p.getPlaybackState() != Player.STATE_ENDED)
+                        .put("pos", Math.max(0, p.getCurrentPosition())).put("dur", Math.max(0, dur)).put("fav", isFav(it.optString("id"))).put("shuf", false);
+                d.put("kind", "music").put("m", m);
+            }
+            d.put("keepLogos", true);
+            PrometeoWidgets.save(app, d);
+        } catch (Exception ignored) { }
+        /* en pausa con la app cerrada (y sin carro): a los 10 min se suelta todo, como si cerraras Prometeo */
+        h.removeCallbacks(idleStop);
+        if (fromWidget && p != null && !sounding() && !AutoService.carOn()) h.postDelayed(idleStop, 10 * 60 * 1000L);
+    }
+    private static final Runnable idleStop = new Runnable() { public void run() {
+        if (p == null || sounding() || PrometeoMusic.alive() || AutoService.carOn()) return;
+        release(); fromWidget = false;
+        RadioService.stop(app, "widget: 10 min en pausa con Prometeo cerrado");
+        try { AutoService.shared(app).setActive(false); } catch (Exception ignored) { }
+        AutoService.setLive(null, false);
+        PrometeoWidgets.stopped(app);
+    } };
+
     /** La app ya toca por su cuenta (o se apagó todo) */
     static void release() {
         if (Looper.myLooper() != Looper.getMainLooper()) { h.post(new Runnable() { public void run() { release(); } }); return; }
@@ -478,5 +605,6 @@ final class AutoPlayer {
         if (fx > 0) { AudioFx.detach(fx); fx = 0; }
         q = null; at = -1; radioId = null; radioWanted = false; liveShownFor = -1; adopted = false;
         h.removeCallbacks(fade); fadeNext = false; fadeInUntil = 0;
+        h.removeCallbacks(wSync); h.removeCallbacks(idleStop); fromWidget = false;
     }
 }

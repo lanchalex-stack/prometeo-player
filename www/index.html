@@ -178,6 +178,13 @@ body.radio-on #nowView, body.radio-on #btnKara{display:none}
 .lyr-ln.on{color:var(--acc);font-size:20px;font-weight:800}
 .lyr-list.plain .lyr-ln{font-size:15px;color:var(--txt)}
 .lyr-foot{display:flex;align-items:center;justify-content:center;gap:8px;padding:4px 0 8px}
+/* V51 · ⏱ Tiempo de la letra (aprobado 11 dic, opción A: debajo de la letra, siempre a la vista) */
+.lyr-time{position:sticky;bottom:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0 6px;background:linear-gradient(to top,var(--bg2,#111) 70%,transparent)}
+.lyr-time .row{display:flex;align-items:center;justify-content:center;gap:12px;background:var(--card,#1b1e22);border-radius:16px;padding:6px 10px}
+.lyr-time .row button{width:40px;height:40px;border-radius:50%;border:none;background:var(--bg3,#2a2e33);color:var(--txt);font-size:22px;font-weight:700}
+.lyr-time .lbl{min-width:110px;text-align:center;font-size:14px;color:var(--txt2);line-height:1.2}
+.lyr-time .lbl b{display:block;color:var(--acc);font-size:15px}
+.lyr-time .rst{background:none;border:1.5px solid var(--acc);color:var(--acc);border-radius:16px;padding:4px 12px;font-size:13px}
 .lyr-foot small{color:var(--mut);font-size:11px}
 .lyr-chg{background:var(--card2);border:1px solid var(--line2);border-radius:14px;padding:6px 12px;font-size:12.5px;font-weight:700;color:var(--soft)}
 .lyr-foot{flex-wrap:wrap}
@@ -1024,7 +1031,7 @@ function isNewSeen(k){ const l=store.get('seenNew',[]); return Array.isArray(l) 
 function seenNew(k){ if(isNewSeen(k)) return; const l=store.get('seenNew',[]); store.set('seenNew',(Array.isArray(l)?l:[]).concat([k])); document.querySelectorAll('[data-new="'+k+'"]').forEach(e=>e.remove()); }
 function newTag(k,cls){ if(isNewSeen(k)) return document.createTextNode(''); const e=el('span',cls||'new-tag',t('kNew')); e.dataset.new=k; return e; }
 let toastT;
-function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2300); }
+function toast(msg, ms){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),ms||2300); }
 /* Estado de v41: audios privados, listas de emisoras y favoritos de canales (se usa en varias partes) */
 const PRIV_KINDS=['wav','waa','wab','tg','sg','call','rec'];
 function musicSongs(){ return songs.filter(s=>!s.priv && !s.temp); } function privSongs(){ return songs.filter(s=>s.priv && !s.temp); }
@@ -1689,7 +1696,7 @@ function castVideo(v, posSec, list, repeat){
   if(radioId) stopRadio(true); if(!audio.paused) audio.pause();
   castKind='video'; castTitle=vTitle(v); castPlaying=true; castPos=posSec*1000; castDur=v.duration||0; castRender();
   toast(t('opening',castTitle));
-  PM.castLoad({kind:'video', mid:v.u? -1 : v.id, uri:v.u||'', key:v.u? v.k : String(v.id), ext, mime:v.mime||'video/mp4', title:castTitle, artist:'Prometeo', pos:Math.round(posSec*1000), dur:v.duration||0}).catch(castErr);
+  PM.castLoad({kind:'video', mid:v.u? -1 : v.id, uri:v.u||'', key:v.u? v.k : String(v.id), ext, mime:v.mime||'video/mp4', title:castTitle, artist:'Prometeo', pos:Math.round(posSec*1000), dur:v.duration||0, cd:castCd('video')}).catch(castErr);
 }
 /* v49: 📸 captura de lo que se ve en el TV (del mismo video del teléfono, en el segundo que va el TV) */
 async function castShot(){
@@ -2151,12 +2158,12 @@ async function tvInlineShot(){
 
 
 /* ================= IDIOMAS (v41) ================= */
-const VERSION='49';
+const VERSION='50';
 const LANGS={es:'Español',en:'English',pt:'Português',fr:'Français'};
 const I18N={
 es:{
  useCast:'Transmitir al televisor por Chromecast (solo cuando tocas 📡)',
- castBtn:'Transmitir al TV',castT:'Transmitir a…',castSearching:'Buscando televisores y bocinas en tu Wi-Fi…',castNone:'No encuentro ninguno. Revisa que el teléfono y el Chromecast estén en el mismo Wi-Fi.',castConnecting:'Conectando a {0}…',castOn:'📡 Transmitiendo a {0}',castOff:'Se desconectó el televisor',castStop:'✕ Dejar de transmitir',castUnavailable:'Este teléfono no tiene los servicios de Google para Chromecast',castFail:'El televisor no pudo reproducir esto',castFailTv:'Este canal no se pudo mandar al televisor (ni directo ni por el teléfono). Prueba otro.',castNoWifi:'Para mandar tu música, el teléfono tiene que estar en el Wi-Fi',castNoFile:'Esta canción no se puede transmitir (no está en la memoria del teléfono)',castConnFail:'No se pudo conectar. Intenta otra vez.',castNothing:'Pon una canción, una emisora o un canal y sonará en el televisor',castMusic:'Música',castRadio:'Radio',castTv:'TV',
+ castBtn:'Transmitir al TV',castT:'Transmitir a…',castSearching:'Buscando televisores y bocinas en tu Wi-Fi…',castNone:'No encuentro ninguno. Revisa que el teléfono y el Chromecast estén en el mismo Wi-Fi.',castConnecting:'Conectando a {0}…',castOn:'📡 Transmitiendo a {0}',castOff:'Se desconectó el televisor',castStop:'✕ Dejar de transmitir',castUnavailable:'Este teléfono no tiene los servicios de Google para Chromecast',castFail:'El televisor no pudo reproducir esto',castFailTv:'Este canal no se pudo mandar al televisor (ni directo ni por el teléfono). Prueba otro.',castNoWifi:'Para mandar tu música, el teléfono tiene que estar en el Wi-Fi',castNoFile:'Esta canción no se puede transmitir (no está en la memoria del teléfono)',castConnFail:'No se pudo conectar. Intenta otra vez.',castSencillo:'📺 {0} está en modo sencillo: la letra solo se ve en el teléfono',simB:'🧪 Probar plan B del TV',simShow:'🧪 Pruebas a la vista',simBOn:'🧪 La próxima vez que conectes al TV, Prometeo hará como si la página de Prometeo no cargara',castNothing:'Pon una canción, una emisora o un canal y sonará en el televisor',castMusic:'Música',castRadio:'Radio',castTv:'TV',
  bkTitle:'💾 Copia de seguridad',bkSave:'💾 Guardar copia',bkRestore:'📂 Restaurar copia',bkHelp:'Guarda tus emisoras, canales, listas, favoritos, playlists y ajustes en un archivo del teléfono. Úsalo antes de cambiar de teléfono o de desinstalar. Tu música no va dentro: se vuelve a encontrar sola.',bkSaved:'Copia guardada en {0}',bkFail:'No se pudo guardar la copia',bkBad:'Ese archivo no es una copia de Prometeo',bkWhat:'Esta copia es del {0} y tiene {1}, {2} y {3}.',bkMerge:'➕ Sumar a lo que tengo',bkReplace:'♻️ Reemplazar todo',bkReplaceQ:'Se borra lo que tienes ahora (emisoras, canales, listas, playlists y ajustes) y queda lo de la copia. Tu música no se toca.',bkDone:'Copia restaurada ✓',bkChoose:'Elige el archivo de la copia (prometeo-copia-….json)',slpBtn:'🌙 Dormir',slpBtnOn:'🌙 {0}',slpT:'Temporizador para dormir',slpHelp:'La música o la radio se detienen solas cuando se acaba el tiempo.',slpOff:'Apagado',slpEnd:'Al terminar la canción',slpSet:'🌙 Se detiene en {0} min',slpSetEnd:'🌙 Se detiene al terminar la canción',slpCancel:'🌙 Temporizador apagado',slpDone:'🌙 Buenas noches',
  editCh:'✏️ Editar canal',editChSub:'Cambiar el nombre o el link',editChT:'Editar canal',chUpdated:'Canal actualizado',
  tviFull:'Pantalla completa',tviClose:'Cerrar el canal',tviLive:'● EN VIVO',tviTap:'Toca el video para verlo en grande',
@@ -2222,7 +2229,7 @@ es:{
  feat3:'Tu música y audios en un solo lugar',madeWith:'Hecho con cariño para la familia · 2026'},
 en:{
  useCast:'Casting to the TV with Chromecast (only when you tap 📡)',
- castBtn:'Cast to TV',castT:'Cast to…',castSearching:'Looking for TVs and speakers on your Wi-Fi…',castNone:'None found. Check that the phone and the Chromecast are on the same Wi-Fi.',castConnecting:'Connecting to {0}…',castOn:'📡 Casting to {0}',castOff:'The TV disconnected',castStop:'✕ Stop casting',castUnavailable:'This phone does not have Google services for Chromecast',castFail:'The TV could not play this',castFailTv:'This channel could not be sent to the TV (neither directly nor through the phone). Try another one.',castNoWifi:'To send your music, the phone must be on Wi-Fi',castNoFile:'This song cannot be cast (it is not in the phone storage)',castConnFail:'Could not connect. Try again.',castNothing:'Play a song, station or channel and it will play on the TV',castMusic:'Music',castRadio:'Radio',castTv:'TV',
+ castBtn:'Cast to TV',castT:'Cast to…',castSearching:'Looking for TVs and speakers on your Wi-Fi…',castNone:'None found. Check that the phone and the Chromecast are on the same Wi-Fi.',castConnecting:'Connecting to {0}…',castOn:'📡 Casting to {0}',castOff:'The TV disconnected',castStop:'✕ Stop casting',castUnavailable:'This phone does not have Google services for Chromecast',castFail:'The TV could not play this',castFailTv:'This channel could not be sent to the TV (neither directly nor through the phone). Try another one.',castNoWifi:'To send your music, the phone must be on Wi-Fi',castNoFile:'This song cannot be cast (it is not in the phone storage)',castConnFail:'Could not connect. Try again.',castSencillo:'📺 {0} is in simple mode: lyrics only show on the phone',simB:'🧪 Test TV plan B',simShow:'🧪 Tests shown',simBOn:'🧪 Next time you connect to the TV, Prometeo will act as if the Prometeo page did not load',castNothing:'Play a song, station or channel and it will play on the TV',castMusic:'Music',castRadio:'Radio',castTv:'TV',
  bkTitle:'💾 Backup',bkSave:'💾 Save backup',bkRestore:'📂 Restore backup',bkHelp:'Saves your stations, channels, lists, favorites, playlists and settings to a file on the phone. Use it before changing phones or uninstalling. Your music is not inside: it is found again on its own.',bkSaved:'Backup saved to {0}',bkFail:'Could not save the backup',bkBad:'That file is not a Prometeo backup',bkWhat:'This backup is from {0} and has {1}, {2} and {3}.',bkMerge:'➕ Add to what I have',bkReplace:'♻️ Replace everything',bkReplaceQ:'What you have now (stations, channels, lists, playlists and settings) is erased and the backup takes its place. Your music is not touched.',bkDone:'Backup restored ✓',bkChoose:'Choose the backup file (prometeo-copia-….json)',slpBtn:'🌙 Sleep',slpBtnOn:'🌙 {0}',slpT:'Sleep timer',slpHelp:'Music or radio stops on its own when time is up.',slpOff:'Off',slpEnd:'When the song ends',slpSet:'🌙 Stops in {0} min',slpSetEnd:'🌙 Stops when the song ends',slpCancel:'🌙 Timer off',slpDone:'🌙 Good night',
  editCh:'✏️ Edit channel',editChSub:'Change the name or the link',editChT:'Edit channel',chUpdated:'Channel updated',
  tviFull:'Full screen',tviClose:'Close the channel',tviLive:'● LIVE',tviTap:'Tap the video to see it full screen',
@@ -2288,7 +2295,7 @@ en:{
  feat3:'Your music and audio in one place',madeWith:'Made with love for the family · 2026'},
 pt:{
  useCast:'Transmitir para a TV pelo Chromecast (só quando você toca em 📡)',
- castBtn:'Transmitir para a TV',castT:'Transmitir para…',castSearching:'Procurando TVs e caixas de som no seu Wi-Fi…',castNone:'Não encontrei nenhum. Veja se o celular e o Chromecast estão no mesmo Wi-Fi.',castConnecting:'Conectando a {0}…',castOn:'📡 Transmitindo para {0}',castOff:'A TV se desconectou',castStop:'✕ Parar de transmitir',castUnavailable:'Este celular não tem os serviços do Google para Chromecast',castFail:'A TV não conseguiu tocar isto',castFailTv:'Este canal não pôde ir para a TV (nem direto nem pelo celular). Tente outro.',castNoWifi:'Para mandar sua música, o celular precisa estar no Wi-Fi',castNoFile:'Esta música não pode ser transmitida (não está na memória do celular)',castConnFail:'Não foi possível conectar. Tente de novo.',castNothing:'Toque uma música, rádio ou canal e vai sair na TV',castMusic:'Música',castRadio:'Rádio',castTv:'TV',
+ castBtn:'Transmitir para a TV',castT:'Transmitir para…',castSearching:'Procurando TVs e caixas de som no seu Wi-Fi…',castNone:'Não encontrei nenhum. Veja se o celular e o Chromecast estão no mesmo Wi-Fi.',castConnecting:'Conectando a {0}…',castOn:'📡 Transmitindo para {0}',castOff:'A TV se desconectou',castStop:'✕ Parar de transmitir',castUnavailable:'Este celular não tem os serviços do Google para Chromecast',castFail:'A TV não conseguiu tocar isto',castFailTv:'Este canal não pôde ir para a TV (nem direto nem pelo celular). Tente outro.',castNoWifi:'Para mandar sua música, o celular precisa estar no Wi-Fi',castNoFile:'Esta música não pode ser transmitida (não está na memória do celular)',castConnFail:'Não foi possível conectar. Tente de novo.',castSencillo:'📺 {0} está no modo simples: a letra só aparece no celular',simB:'🧪 Testar plano B da TV',simShow:'🧪 Testes à vista',simBOn:'🧪 Na próxima vez que conectar à TV, o Prometeo vai agir como se a página do Prometeo não carregasse',castNothing:'Toque uma música, rádio ou canal e vai sair na TV',castMusic:'Música',castRadio:'Rádio',castTv:'TV',
  bkTitle:'💾 Cópia de segurança',bkSave:'💾 Salvar cópia',bkRestore:'📂 Restaurar cópia',bkHelp:'Salva suas rádios, canais, listas, favoritos, playlists e ajustes num arquivo do celular. Use antes de trocar de celular ou desinstalar. Sua música não vai dentro: é encontrada de novo sozinha.',bkSaved:'Cópia salva em {0}',bkFail:'Não foi possível salvar a cópia',bkBad:'Esse arquivo não é uma cópia do Prometeo',bkWhat:'Esta cópia é de {0} e tem {1}, {2} e {3}.',bkMerge:'➕ Somar ao que tenho',bkReplace:'♻️ Substituir tudo',bkReplaceQ:'O que você tem agora (rádios, canais, listas, playlists e ajustes) é apagado e fica o da cópia. Sua música não é tocada.',bkDone:'Cópia restaurada ✓',bkChoose:'Escolha o arquivo da cópia (prometeo-copia-….json)',slpBtn:'🌙 Dormir',slpBtnOn:'🌙 {0}',slpT:'Timer para dormir',slpHelp:'A música ou a rádio param sozinhas quando o tempo acaba.',slpOff:'Desligado',slpEnd:'Ao terminar a música',slpSet:'🌙 Para em {0} min',slpSetEnd:'🌙 Para ao terminar a música',slpCancel:'🌙 Timer desligado',slpDone:'🌙 Boa noite',
  editCh:'✏️ Editar canal',editChSub:'Mudar o nome ou o link',editChT:'Editar canal',chUpdated:'Canal atualizado',
  tviFull:'Tela cheia',tviClose:'Fechar o canal',tviLive:'● AO VIVO',tviTap:'Toque no vídeo para ver em tela cheia',
@@ -2354,7 +2361,7 @@ pt:{
  feat3:'Sua música e áudios em um só lugar',madeWith:'Feito com carinho para a família · 2026'},
 fr:{
  useCast:'Diffuser vers la TV avec Chromecast (seulement quand vous touchez 📡)',
- castBtn:'Caster vers la TV',castT:'Caster vers…',castSearching:'Recherche de TV et d\'enceintes sur votre Wi-Fi…',castNone:'Aucun trouvé. Vérifiez que le téléphone et le Chromecast sont sur le même Wi-Fi.',castConnecting:'Connexion à {0}…',castOn:'📡 Diffusion sur {0}',castOff:'La TV s\'est déconnectée',castStop:'✕ Arrêter la diffusion',castUnavailable:'Ce téléphone n\'a pas les services Google pour Chromecast',castFail:'La TV n\'a pas pu lire ceci',castFailTv:'Cette chaîne n\'a pas pu être envoyée à la TV (ni directement ni via le téléphone). Essayez-en une autre.',castNoWifi:'Pour envoyer votre musique, le téléphone doit être en Wi-Fi',castNoFile:'Ce morceau ne peut pas être diffusé (il n\'est pas dans la mémoire du téléphone)',castConnFail:'Connexion impossible. Réessayez.',castNothing:'Lancez un morceau, une station ou une chaîne et ça sortira sur la TV',castMusic:'Musique',castRadio:'Radio',castTv:'TV',
+ castBtn:'Caster vers la TV',castT:'Caster vers…',castSearching:'Recherche de TV et d\'enceintes sur votre Wi-Fi…',castNone:'Aucun trouvé. Vérifiez que le téléphone et le Chromecast sont sur le même Wi-Fi.',castConnecting:'Connexion à {0}…',castOn:'📡 Diffusion sur {0}',castOff:'La TV s\'est déconnectée',castStop:'✕ Arrêter la diffusion',castUnavailable:'Ce téléphone n\'a pas les services Google pour Chromecast',castFail:'La TV n\'a pas pu lire ceci',castFailTv:'Cette chaîne n\'a pas pu être envoyée à la TV (ni directement ni via le téléphone). Essayez-en une autre.',castNoWifi:'Pour envoyer votre musique, le téléphone doit être en Wi-Fi',castNoFile:'Ce morceau ne peut pas être diffusé (il n\'est pas dans la mémoire du téléphone)',castConnFail:'Connexion impossible. Réessayez.',castSencillo:'📺 {0} est en mode simple : les paroles ne s\'affichent que sur le téléphone',simB:'🧪 Tester le plan B de la TV',simShow:'🧪 Tests affichés',simBOn:'🧪 À la prochaine connexion à la TV, Prometeo fera comme si la page de Prometeo ne chargeait pas',castNothing:'Lancez un morceau, une station ou une chaîne et ça sortira sur la TV',castMusic:'Musique',castRadio:'Radio',castTv:'TV',
  bkTitle:'💾 Sauvegarde',bkSave:'💾 Enregistrer une copie',bkRestore:'📂 Restaurer une copie',bkHelp:'Enregistre vos stations, chaînes, listes, favoris, playlists et réglages dans un fichier du téléphone. À utiliser avant de changer de téléphone ou de désinstaller. Votre musique n\'est pas dedans : elle est retrouvée toute seule.',bkSaved:'Copie enregistrée dans {0}',bkFail:'Impossible d\'enregistrer la copie',bkBad:'Ce fichier n\'est pas une copie de Prometeo',bkWhat:'Cette copie date du {0} et contient {1}, {2} et {3}.',bkMerge:'➕ Ajouter à ce que j\'ai',bkReplace:'♻️ Tout remplacer',bkReplaceQ:'Ce que vous avez maintenant (stations, chaînes, listes, playlists et réglages) est effacé et remplacé par la copie. Votre musique n\'est pas touchée.',bkDone:'Copie restaurée ✓',bkChoose:'Choisissez le fichier de la copie (prometeo-copia-….json)',slpBtn:'🌙 Veille',slpBtnOn:'🌙 {0}',slpT:'Minuterie de veille',slpHelp:'La musique ou la radio s\'arrête toute seule à la fin du temps.',slpOff:'Désactivée',slpEnd:'À la fin du morceau',slpSet:'🌙 S\'arrête dans {0} min',slpSetEnd:'🌙 S\'arrête à la fin du morceau',slpCancel:'🌙 Minuterie désactivée',slpDone:'🌙 Bonne nuit',
  editCh:'✏️ Modifier la chaîne',editChSub:'Changer le nom ou le lien',editChT:'Modifier la chaîne',chUpdated:'Chaîne mise à jour',
  tviFull:'Plein écran',tviClose:'Fermer la chaîne',tviLive:'● EN DIRECT',tviTap:'Touchez la vidéo pour la voir en grand',
@@ -2714,10 +2721,10 @@ Object.assign(I18N.es,{"nTime1":"1 vez","topName": "Lo más escuchado", "topSub"
 Object.assign(I18N.en,{"nTime1":"1 time","topName": "Most played", "topSub": "Your top 25 · builds itself", "recName": "Recent", "recSub": "The last 50 you heard", "myPls": "My playlists", "playAll": "Play all", "rndBtn": "Shuffle", "smPrivB": "Only you see this.", "smPriv": "It's saved on your phone; Prometeo sends nothing anywhere.", "topMonth": "This month", "topAll": "All time", "nTimes": "{0} times", "tdToday": "Today", "tdYest": "Yesterday", "clearHist": "Clear history", "histCleared": "History cleared", "smHold": "Press and hold a song = the same menu as always", "topEmpty": "Nothing here yet: a song counts when it plays for more than 30 seconds.", "recEmpty": "The last songs you heard show here (more than 30 seconds)."});
 Object.assign(I18N.pt,{"nTime1":"1 vez","topName": "Mais ouvidas", "topSub": "Suas 25 mais tocadas · se monta sozinha", "recName": "Recentes", "recSub": "As últimas 50 que você ouviu", "myPls": "Minhas playlists", "playAll": "Tocar todas", "rndBtn": "Aleatório", "smPrivB": "Só você vê isto.", "smPriv": "Fica salvo no seu celular; o Prometeo não envia nada a lugar nenhum.", "topMonth": "Este mês", "topAll": "Sempre", "nTimes": "{0} vezes", "tdToday": "Hoje", "tdYest": "Ontem", "clearHist": "Apagar histórico", "histCleared": "Histórico apagado", "smHold": "Segurar uma música = o mesmo menu de sempre", "topEmpty": "Ainda não há nada aqui: cada música conta quando toca mais de 30 segundos.", "recEmpty": "Aqui aparecem as últimas músicas que você ouviu (mais de 30 segundos)."});
 Object.assign(I18N.fr,{"nTime1":"1 fois","topName": "Les plus écoutés", "topSub": "Vos 25 plus écoutés · se crée toute seule", "recName": "Récents", "recSub": "Les 50 derniers écoutés", "myPls": "Mes playlists", "playAll": "Tout lire", "rndBtn": "Aléatoire", "smPrivB": "Vous seul voyez ceci.", "smPriv": "C'est enregistré sur votre téléphone ; Prometeo n'envoie rien nulle part.", "topMonth": "Ce mois-ci", "topAll": "Toujours", "nTimes": "{0} fois", "tdToday": "Aujourd'hui", "tdYest": "Hier", "clearHist": "Effacer l'historique", "histCleared": "Historique effacé", "smHold": "Appui long sur un titre = le même menu que d’habitude", "topEmpty": "Rien ici pour l'instant : un titre compte quand il joue plus de 30 secondes.", "recEmpty": "Les derniers titres écoutés apparaissent ici (plus de 30 secondes)."});
-Object.assign(I18N.es,{"lyrChange": "Cambiar letra", "lyrRemove": "Quitar la letra elegida", "lyrRemoved": "📝 Letra quitada"});
-Object.assign(I18N.en,{"lyrChange": "Change lyrics", "lyrRemove": "Remove chosen lyrics", "lyrRemoved": "📝 Lyrics removed"});
-Object.assign(I18N.pt,{"lyrChange": "Trocar letra", "lyrRemove": "Tirar a letra escolhida", "lyrRemoved": "📝 Letra tirada"});
-Object.assign(I18N.fr,{"lyrChange": "Changer les paroles", "lyrRemove": "Retirer les paroles choisies", "lyrRemoved": "📝 Paroles retirées"});
+Object.assign(I18N.es,{"lyrTime": "⏱ Letra", "lyrReset": "↺ Volver a 0", "lyrEarly": "−", "lyrLate": "+", "lyrChange": "Cambiar letra", "lyrRemove": "Quitar la letra elegida", "lyrRemoved": "📝 Letra quitada"});
+Object.assign(I18N.en,{"lyrTime": "⏱ Lyrics", "lyrReset": "↺ Back to 0", "lyrEarly": "−", "lyrLate": "+", "lyrChange": "Change lyrics", "lyrRemove": "Remove chosen lyrics", "lyrRemoved": "📝 Lyrics removed"});
+Object.assign(I18N.pt,{"lyrTime": "⏱ Letra", "lyrReset": "↺ Voltar a 0", "lyrEarly": "−", "lyrLate": "+", "lyrChange": "Trocar letra", "lyrRemove": "Tirar a letra escolhida", "lyrRemoved": "📝 Letra tirada"});
+Object.assign(I18N.fr,{"lyrTime": "⏱ Paroles", "lyrReset": "↺ Revenir à 0", "lyrEarly": "−", "lyrLate": "+", "lyrChange": "Changer les paroles", "lyrRemove": "Retirer les paroles choisies", "lyrRemoved": "📝 Paroles retirées"});
 Object.assign(I18N.es,{"selBtn": "Seleccionar", "selMany": "Seleccionar varias", "selN": "{0} seleccionadas", "selAllBtn": "Todas", "selExit": "Salir sin hacer nada", "selTap": "Toca las canciones para marcarlas", "selWhat": "Qué hacer con {0}", "selPick": "Elige qué hacer", "selPlay": "Reproducir ahora", "selToPl": "Agregar a una playlist", "selToPlSub": "o crear una nueva con estas", "selFav": "Agregar a Favoritas", "selRemove": "Quitar de Prometeo", "selRemoveSub": "El archivo sigue en tu teléfono · puedes volver a agregarlas", "selRemoved": "🚫 {0} quitadas de Prometeo", "selNextUp": "⏭ {0} a continuación", "selAddedPl": "📃 {0} agregadas a «{1}»", "selAddedFav": "⭐ {0} agregadas a Favoritas", "selSrc": "Tu selección"});
 Object.assign(I18N.en,{"selBtn": "Select", "selMany": "Select several", "selN": "{0} selected", "selAllBtn": "All", "selExit": "Exit without doing anything", "selTap": "Tap songs to mark them", "selWhat": "What to do with {0}", "selPick": "Choose what to do", "selPlay": "Play now", "selToPl": "Add to a playlist", "selToPlSub": "or create a new one with these", "selFav": "Add to Favorites", "selRemove": "Remove from Prometeo", "selRemoveSub": "The file stays on your phone · you can add them again", "selRemoved": "🚫 {0} removed from Prometeo", "selNextUp": "⏭ {0} up next", "selAddedPl": "📃 {0} added to “{1}”", "selAddedFav": "⭐ {0} added to Favorites", "selSrc": "Your selection"});
 Object.assign(I18N.pt,{"selBtn": "Selecionar", "selMany": "Selecionar várias", "selN": "{0} selecionadas", "selAllBtn": "Todas", "selExit": "Sair sem fazer nada", "selTap": "Toque nas músicas para marcá-las", "selWhat": "O que fazer com {0}", "selPick": "Escolha o que fazer", "selPlay": "Tocar agora", "selToPl": "Adicionar a uma playlist", "selToPlSub": "ou criar uma nova com estas", "selFav": "Adicionar às Favoritas", "selRemove": "Tirar do Prometeo", "selRemoveSub": "O arquivo continua no seu celular · pode adicioná-las de novo", "selRemoved": "🚫 {0} tiradas do Prometeo", "selNextUp": "⏭ {0} a seguir", "selAddedPl": "📃 {0} adicionadas a «{1}»", "selAddedFav": "⭐ {0} adicionadas às Favoritas", "selSrc": "Sua seleção"});
@@ -2738,6 +2745,10 @@ Object.assign(I18N.fr,{"ppIntro": "En cherchant la musique, Prometeo laisse de c
 /*v48e-i18n*/Object.assign(I18N.en,{"plInOrder": "▶ In order", "plRnd": "🔀 Shuffle", "plRndToast": "🔀 Playing “{0}” shuffled", "renamedN": "✏️ {0} renamed (still in their playlists)", "xfManT": "Also when I change songs", "xfManSub": "Short fade (2 s) when you tap ⏭ ⏮ or pick another song", "xfManOnT": "🌊 Crossfade also when you change songs", "xfManOffT": "Crossfade only when a song ends", "rbNofM": "{0} of {1} results", "rbMore": "＋ Show more results ({0} more)", "rbMineG": "In your country", "rbOtherG": "Other countries", "rbPartG": "With some of your words", "rbBadG": "Failed the last check", "rbMaybe": "May be unavailable · try it", "recast": "📡 Reconnecting to the TV…", "creBar": "Reconnecting to {0}…", "creCut": "Signal lost, reconnecting…", "creTry": "Attempt {0}", "creAlone": "it comes back on its own when the signal returns", "creMax": "If it doesn’t come back in 3 min, it pauses", "creOk": "✓ The radio is back on {0}", "creFailT": "Couldn’t get back to {0}", "creFailMsg": "The radio is paused. Tap ▶ whenever you like to try again.", "crePhone": "Listen on the phone", "creBackTv": "connection back with {0}", "creNotYet": "no signal yet", "ppT1": "Playlists for “{0}”", "ppTN": "Playlists for {0}", "ppSub": "Tick where you want it · the file doesn’t move", "ppHas1": "already there", "ppHasAll": "already there", "ppSome": "{0} of {1} already there", "pkAll": "All", "ppDone": "Done", "ppAnd": " and ", "pkAdded": "Added to {0}", "ppRemoved": "Removed from {0}", "ppAddRem": "Added to {0} · removed from {1}", "goneT": "No longer here", "goneSub": "Songs whose file is no longer on the phone. Prometeo remembers their playlists, ⭐, lyrics and play count for {0} days: copy the file back into any folder and it returns with everything. Prometeo never deletes anything from the phone.", "goneNone": "None. Everything in your Library is on the phone.", "goneIn": "in {0}", "goneDays": "Forgotten in {0} days", "goneDays1": "Forgotten tomorrow", "goneScan": "🔍 Look on the phone again", "goneStill": "Still not on the phone", "goneNote1": "1 song is no longer on the phone", "goneNoteN": "{0} songs are no longer on the phone", "goneSee": "See", "goneOptSub": "Files you deleted from the phone: remembered for 90 days", "goneBack1": "✨ “{0}” is back in its {1} playlists", "goneBackN": "✨ {0} songs came back with their playlists", "goneBack0": "✨ “{0}” is back", "goneBack1p": "✨ “{0}” is back in its playlist", "fpFollowT": "Follow the folder", "fpFollowOn": "New songs in “{0}” come in on their own; what you delete from the folder leaves on its own", "fpFollowOff": "Off: Prometeo asks before adding new songs from “{0}”", "fpFollowOnT": "📁 “{0}” follows its folder", "fpFollowOffT": "“{0}” no longer follows its folder (it asks you)", "fpMine": "yours", "fpMineT": "You added it from another folder: it stays until you remove it", "fpFromDir": "From the folder", "fpAutoN": "+{0} new in “{1}”", "srvOpt": "My server", "srvOptSub": "Navidrome and other compatible servers", "srvOptSubN": "My servers: {0} · edit or add", "srvT": "My music server", "srvEditT": "Edit server", "srvDefName": "Home music", "srvName": "Name (for you)", "srvUrl": "Server address", "srvUser": "User", "srvPass": "YOUR server’s password", "srvPassKeep": "(leave empty to keep it)", "srvShow": "Show password", "srvTry": "Test and connect", "srvTrying": "Connecting…", "srvOk": "Connected · {0} songs", "srvBadKey": "The user or password is wrong", "srvBadFmt": "That address doesn’t look like a compatible music server", "srvNoConn": "Couldn’t connect. Check the address and that you’re at home or on your VPN.", "srvNeedUser": "Type your user", "srvNeedPass": "Type your server’s password", "srvHttp": "This connection isn’t encrypted (http). Use it only at home or with a VPN.", "srvPrivB": "Prometeo only talks to YOUR server.", "srvPriv": "Nothing goes through Prometeo or anyone else. Your password is stored encrypted on this phone and never leaves it, except to your server.", "srvVpn": "To listen away from home, a private VPN (e.g. Tailscale) is recommended, without opening your router to the internet.", "srvMineT": "My servers", "srvNone": "You haven’t connected any server yet.", "srvEdit": "Edit", "srvAdd": "Add server", "srvOnLbl": "Connected (turn off to disconnect without deleting)", "srvInSearch": "Show its songs in 🔍 Search", "srvOffLbl": "disconnected", "srvDiscT": "☁️ “{0}” disconnected", "srvConnT": "☁️ “{0}” connected", "srvDeleted": "☁️ “{0}” removed from Prometeo", "srvIsOff": "“{0}” is disconnected.", "srvTurnOn": "Connect again", "srvConn": "Connected", "srvCounts": "{0} songs · {1} albums", "srvOffMsg": "No connection with “{0}”. Your phone music is still here.", "srvLost": "Lost connection with “{0}” · skipping to the next", "srvFrom": "From “{0}”", "srvArtists": "Artists", "srvAlbums": "Albums", "srvPlaylists": "Playlists", "srvSongs": "Songs", "srvEmpty": "Nothing here yet", "srvNAlb": "{0} albums", "srvAlbumMenu": "Add the whole album to a playlist", "srvInSearchSec": "On your server"});
 /*v48e-i18n*/Object.assign(I18N.pt,{"plInOrder": "▶ Em ordem", "plRnd": "🔀 Aleatório", "plRndToast": "🔀 Tocando «{0}» aleatório", "renamedN": "✏️ {0} com nome novo (continuam nas playlists)", "xfManT": "Também quando eu troco", "xfManSub": "Transição curta (2 s) ao tocar ⏭ ⏮ ou escolher outra música", "xfManOnT": "🌊 Transição também quando você troca", "xfManOffT": "Transição só quando a música termina", "rbNofM": "{0} de {1} resultados", "rbMore": "＋ Ver mais resultados (mais {0})", "rbMineG": "No seu país", "rbOtherG": "Outros países", "rbPartG": "Com algumas das suas palavras", "rbBadG": "Falharam na última verificação", "rbMaybe": "Pode não estar disponível · teste", "recast": "📡 Reconectando à TV…", "creBar": "Reconectando a {0}…", "creCut": "O sinal caiu, reconectando…", "creTry": "Tentativa {0}", "creAlone": "volta sozinha quando o sinal voltar", "creMax": "Se não voltar em 3 min, fica em pausa", "creOk": "✓ O rádio voltou em {0}", "creFailT": "Não foi possível voltar a {0}", "creFailMsg": "O rádio ficou em pausa. Toque ▶ quando quiser para tentar de novo.", "crePhone": "Ouvir no telefone", "creBackTv": "a conexão com {0} voltou", "creNotYet": "ainda sem sinal", "ppT1": "Playlists de «{0}»", "ppTN": "Playlists de {0}", "ppSub": "Marque onde quer que ela fique · o arquivo não se move", "ppHas1": "já está", "ppHasAll": "já estão", "ppSome": "{0} de {1} já estão", "pkAll": "Todas", "ppDone": "Pronto", "ppAnd": " e ", "pkAdded": "Adicionada a {0}", "ppRemoved": "Tirada de {0}", "ppAddRem": "Adicionada a {0} · tirada de {1}", "goneT": "Não estão mais", "goneSub": "Músicas cujo arquivo não está mais no telefone. O Prometeo lembra das playlists, ⭐, letra e contagem por {0} dias: se você copiar o arquivo de novo em qualquer pasta, ela volta com tudo. O Prometeo não apaga nada do telefone.", "goneNone": "Nenhuma. Tudo da sua Biblioteca está no telefone.", "goneIn": "em {0}", "goneDays": "Esquecida em {0} dias", "goneDays1": "Esquecida amanhã", "goneScan": "🔍 Procurar de novo no telefone", "goneStill": "Ainda não estão no telefone", "goneNote1": "1 música não está mais no telefone", "goneNoteN": "{0} músicas não estão mais no telefone", "goneSee": "Ver", "goneOptSub": "Arquivos que você apagou do telefone: lembrados por 90 dias", "goneBack1": "✨ «{0}» voltou às suas {1} playlists", "goneBackN": "✨ Voltaram {0} músicas com suas playlists", "goneBack0": "✨ «{0}» voltou", "goneBack1p": "✨ «{0}» voltou à sua playlist", "fpFollowT": "Seguir a pasta", "fpFollowOn": "O novo de «{0}» entra sozinho; o que você apagar da pasta sai sozinho", "fpFollowOff": "Desligado: o Prometeo pergunta antes de adicionar o novo de «{0}»", "fpFollowOnT": "📁 «{0}» segue a pasta", "fpFollowOffT": "«{0}» não segue mais a pasta (pergunta)", "fpMine": "sua", "fpMineT": "Você adicionou de outra pasta: fica até você tirar", "fpFromDir": "Vem da pasta", "fpAutoN": "+{0} novas em «{1}»", "srvOpt": "Meu servidor", "srvOptSub": "Navidrome e outros servidores compatíveis", "srvOptSubN": "Meus servidores: {0} · editar ou adicionar", "srvT": "Meu servidor de música", "srvEditT": "Editar servidor", "srvDefName": "Música de casa", "srvName": "Nome (para você)", "srvUrl": "Endereço do servidor", "srvUser": "Usuário", "srvPass": "Senha do SEU servidor", "srvPassKeep": "(deixe vazia para não mudar)", "srvShow": "Ver a senha", "srvTry": "Testar e conectar", "srvTrying": "Conectando…", "srvOk": "Conectado · {0} músicas", "srvBadKey": "O usuário ou a senha não estão corretos", "srvBadFmt": "Esse endereço não parece um servidor de música compatível", "srvNoConn": "Não foi possível conectar. Confira o endereço e se você está em casa ou na sua VPN.", "srvNeedUser": "Digite seu usuário", "srvNeedPass": "Digite a senha do seu servidor", "srvHttp": "Esta conexão não é criptografada (http). Use só em casa ou com uma VPN.", "srvPrivB": "O Prometeo só fala com o SEU servidor.", "srvPriv": "Nada passa pelo Prometeo nem por mais ninguém. Sua senha fica criptografada neste telefone e nunca sai dele, exceto para o seu servidor.", "srvVpn": "Para ouvir fora de casa, recomenda-se uma VPN privada (por exemplo Tailscale), sem abrir o roteador para a internet.", "srvMineT": "Meus servidores", "srvNone": "Você ainda não conectou nenhum servidor.", "srvEdit": "Editar", "srvAdd": "Adicionar servidor", "srvOnLbl": "Conectado (desligue para desconectar sem apagar)", "srvInSearch": "Mostrar as músicas em 🔍 Buscar", "srvOffLbl": "desconectado", "srvDiscT": "☁️ «{0}» desconectado", "srvConnT": "☁️ «{0}» conectado", "srvDeleted": "☁️ «{0}» apagado do Prometeo", "srvIsOff": "«{0}» está desconectado.", "srvTurnOn": "Conectar de novo", "srvConn": "Conectado", "srvCounts": "{0} músicas · {1} álbuns", "srvOffMsg": "Sem conexão com «{0}». Sua música do telefone continua aqui.", "srvLost": "A conexão com «{0}» caiu · passando para a próxima", "srvFrom": "De «{0}»", "srvArtists": "Artistas", "srvAlbums": "Álbuns", "srvPlaylists": "Playlists", "srvSongs": "Músicas", "srvEmpty": "Nada por aqui ainda", "srvNAlb": "{0} álbuns", "srvAlbumMenu": "Adicionar o álbum inteiro a uma playlist", "srvInSearchSec": "No seu servidor"});
 /*v48e-i18n*/Object.assign(I18N.fr,{"plInOrder": "▶ Dans l’ordre", "plRnd": "🔀 Aléatoire", "plRndToast": "🔀 Lecture aléatoire de « {0} »", "renamedN": "✏️ {0} renommée(s) (toujours dans leurs playlists)", "xfManT": "Aussi quand je change", "xfManSub": "Fondu court (2 s) avec ⏭ ⏮ ou en choisissant une autre chanson", "xfManOnT": "🌊 Fondu aussi quand tu changes", "xfManOffT": "Fondu seulement en fin de chanson", "rbNofM": "{0} sur {1} résultats", "rbMore": "＋ Voir plus de résultats ({0} de plus)", "rbMineG": "Dans ton pays", "rbOtherG": "Autres pays", "rbPartG": "Avec certains de tes mots", "rbBadG": "En échec à la dernière vérification", "rbMaybe": "Peut-être indisponible · essaie-la", "recast": "📡 Reconnexion à la TV…", "creBar": "Reconnexion à {0}…", "creCut": "Signal coupé, reconnexion…", "creTry": "Essai {0}", "creAlone": "elle revient toute seule quand le signal revient", "creMax": "Si elle ne revient pas en 3 min, elle se met en pause", "creOk": "✓ La radio est revenue sur {0}", "creFailT": "Impossible de revenir sur {0}", "creFailMsg": "La radio est en pause. Touche ▶ quand tu veux pour réessayer.", "crePhone": "Écouter sur le téléphone", "creBackTv": "connexion rétablie avec {0}", "creNotYet": "pas encore de signal", "ppT1": "Playlists de « {0} »", "ppTN": "Playlists de {0}", "ppSub": "Coche où tu la veux · le fichier ne bouge pas", "ppHas1": "déjà là", "ppHasAll": "déjà là", "ppSome": "{0} sur {1} déjà là", "pkAll": "Toutes", "ppDone": "Terminé", "ppAnd": " et ", "pkAdded": "Ajoutée à {0}", "ppRemoved": "Retirée de {0}", "ppAddRem": "Ajoutée à {0} · retirée de {1}", "goneT": "Plus là", "goneSub": "Chansons dont le fichier n’est plus sur le téléphone. Prometeo se souvient de leurs playlists, ⭐, paroles et écoutes pendant {0} jours : recopie le fichier dans n’importe quel dossier et elle revient avec tout. Prometeo ne supprime rien du téléphone.", "goneNone": "Aucune. Tout ta Bibliothèque est sur le téléphone.", "goneIn": "dans {0}", "goneDays": "Oubliée dans {0} jours", "goneDays1": "Oubliée demain", "goneScan": "🔍 Chercher à nouveau sur le téléphone", "goneStill": "Toujours pas sur le téléphone", "goneNote1": "1 chanson n’est plus sur le téléphone", "goneNoteN": "{0} chansons ne sont plus sur le téléphone", "goneSee": "Voir", "goneOptSub": "Fichiers supprimés du téléphone : gardés en mémoire 90 jours", "goneBack1": "✨ « {0} » est revenue dans ses {1} playlists", "goneBackN": "✨ {0} chansons sont revenues avec leurs playlists", "goneBack0": "✨ « {0} » est revenue", "goneBack1p": "✨ « {0} » est revenue dans sa playlist", "fpFollowT": "Suivre le dossier", "fpFollowOn": "Les nouveautés de « {0} » entrent seules ; ce que tu supprimes du dossier sort tout seul", "fpFollowOff": "Désactivé : Prometeo demande avant d’ajouter les nouveautés de « {0} »", "fpFollowOnT": "📁 « {0} » suit son dossier", "fpFollowOffT": "« {0} » ne suit plus son dossier (il te demande)", "fpMine": "à toi", "fpMineT": "Tu l’as ajoutée d’un autre dossier : elle reste jusqu’à ce que tu l’enlèves", "fpFromDir": "Vient du dossier", "fpAutoN": "+{0} nouvelles dans « {1} »", "srvOpt": "Mon serveur", "srvOptSub": "Navidrome et autres serveurs compatibles", "srvOptSubN": "Mes serveurs : {0} · modifier ou ajouter", "srvT": "Mon serveur de musique", "srvEditT": "Modifier le serveur", "srvDefName": "Musique de la maison", "srvName": "Nom (pour toi)", "srvUrl": "Adresse du serveur", "srvUser": "Utilisateur", "srvPass": "Mot de passe de TON serveur", "srvPassKeep": "(laisse vide pour la garder)", "srvShow": "Voir le mot de passe", "srvTry": "Tester et connecter", "srvTrying": "Connexion…", "srvOk": "Connecté · {0} chansons", "srvBadKey": "Utilisateur ou mot de passe incorrect", "srvBadFmt": "Cette adresse ne ressemble pas à un serveur de musique compatible", "srvNoConn": "Connexion impossible. Vérifie l’adresse et que tu es chez toi ou sur ton VPN.", "srvNeedUser": "Écris ton utilisateur", "srvNeedPass": "Écris le mot de passe de ton serveur", "srvHttp": "Cette connexion n’est pas chiffrée (http). Utilise-la seulement chez toi ou avec un VPN.", "srvPrivB": "Prometeo ne parle qu’à TON serveur.", "srvPriv": "Rien ne passe par Prometeo ni par personne d’autre. Ton mot de passe est chiffré sur ce téléphone et n’en sort jamais, sauf vers ton serveur.", "srvVpn": "Pour écouter hors de chez toi, un VPN privé (par ex. Tailscale) est recommandé, sans ouvrir ta box à internet.", "srvMineT": "Mes serveurs", "srvNone": "Tu n’as encore connecté aucun serveur.", "srvEdit": "Modifier", "srvAdd": "Ajouter un serveur", "srvOnLbl": "Connecté (désactive pour déconnecter sans supprimer)", "srvInSearch": "Afficher ses chansons dans 🔍 Rechercher", "srvOffLbl": "déconnecté", "srvDiscT": "☁️ « {0} » déconnecté", "srvConnT": "☁️ « {0} » connecté", "srvDeleted": "☁️ « {0} » retiré de Prometeo", "srvIsOff": "« {0} » est déconnecté.", "srvTurnOn": "Reconnecter", "srvConn": "Connecté", "srvCounts": "{0} chansons · {1} albums", "srvOffMsg": "Pas de connexion avec « {0} ». Ta musique du téléphone est toujours là.", "srvLost": "Connexion perdue avec « {0} » · passage à la suivante", "srvFrom": "Depuis « {0} »", "srvArtists": "Artistes", "srvAlbums": "Albums", "srvPlaylists": "Playlists", "srvSongs": "Chansons", "srvEmpty": "Rien ici pour l’instant", "srvNAlb": "{0} albums", "srvAlbumMenu": "Ajouter tout l’album à une playlist", "srvInSearchSec": "Sur ton serveur"});
+/*v51-12-i18n*/Object.assign(I18N.es,{renAskT:'📁 ¿Le cambiaste el nombre a «{0}»?',renAskB:'Para encontrarla sola, Prometeo necesita permiso para mirar la carpeta «{0}» de tu tarjeta SD. Se pide una sola vez.',renAskP:'🛡️ Solo para ver: Prometeo no mueve ni borra nada.',renNot:'Ahora no',renGive:'📁 Dar permiso',renFound:'✏️ La encontré con su nombre nuevo · sigue en tus playlists',renNone:'No encontré «{0}» en su carpeta',renMany:'Hay varias canciones del mismo tamaño en «{0}»: agrégala de nuevo'});
+/*v51-12-i18n*/Object.assign(I18N.en,{renAskT:'📁 Did you rename “{0}”?',renAskB:'To find it on its own, Prometeo needs permission to look at the “{0}” folder on your SD card. It’s asked only once.',renAskP:'🛡️ View only: Prometeo doesn’t move or delete anything.',renNot:'Not now',renGive:'📁 Give permission',renFound:'✏️ Found it with its new name · still in your playlists',renNone:'Couldn’t find “{0}” in its folder',renMany:'Several songs in “{0}” have the same size: add it again'});
+/*v51-12-i18n*/Object.assign(I18N.pt,{renAskT:'📁 Você mudou o nome de «{0}»?',renAskB:'Para encontrá-la sozinho, o Prometeo precisa de permissão para olhar a pasta «{0}» do seu cartão SD. Só se pede uma vez.',renAskP:'🛡️ Só para ver: o Prometeo não move nem apaga nada.',renNot:'Agora não',renGive:'📁 Dar permissão',renFound:'✏️ Encontrei com o nome novo · continua nas suas playlists',renNone:'Não encontrei «{0}» na pasta',renMany:'Há várias músicas do mesmo tamanho em «{0}»: adicione de novo'});
+/*v51-12-i18n*/Object.assign(I18N.fr,{renAskT:'📁 As-tu renommé « {0} » ?',renAskB:'Pour la retrouver toute seule, Prometeo a besoin de la permission de regarder le dossier « {0} » de ta carte SD. Demandé une seule fois.',renAskP:'🛡️ Lecture seule : Prometeo ne déplace ni ne supprime rien.',renNot:'Pas maintenant',renGive:'📁 Donner la permission',renFound:'✏️ Retrouvée avec son nouveau nom · toujours dans tes playlists',renNone:'« {0} » introuvable dans son dossier',renMany:'Plusieurs chansons de même taille dans « {0} » : ajoute-la de nouveau'});
 /*v49-4-i18n*/Object.assign(I18N.es,{"srvSkipOff": "☁️ «{0}» está desconectado · paso a la siguiente", "srvNoConnHold": "☁️ Sin conexión con «{0}». Toca ▶ cuando vuelva la conexión."});
 /*v49-4-i18n*/Object.assign(I18N.en,{"srvSkipOff": "☁️ “{0}” is disconnected · skipping to the next", "srvNoConnHold": "☁️ No connection with “{0}”. Tap ▶ when the connection is back."});
 /*v49-4-i18n*/Object.assign(I18N.pt,{"srvSkipOff": "☁️ «{0}» está desconectado · passando para a próxima", "srvNoConnHold": "☁️ Sem conexão com «{0}». Toque ▶ quando a conexão voltar."});
@@ -3490,6 +3501,7 @@ function loadById(id,autoplay,seek,dir){
       stopAudio(); curBlob=null; posFor=null; srvMiss(s, id, autoplay, dir, seq);
       return; }
     if(s.mid!=null && PM && !s._retry){ s._retry=1; retryMissing(s,id,autoplay,seek,dir,seq); return; }
+    if(s.uri && s.mid==null && PM && PM.findRenamed && !s._ren){ s._ren=1; stopAudio(); curBlob=null; posFor=null; uriRenamed(s,id,autoplay,seek,dir,seq); return; }
     delete s._retry;
     /* v42: se descarga el audio anterior, así nunca suena una canción con el título de otra */
     stopAudio(); curBlob=null; posFor=null;
@@ -3499,12 +3511,57 @@ function loadById(id,autoplay,seek,dir){
     else setPlayIcon();
   });
 }
+/* v51-12 (boceto 📁, opción A): canción elegida SUELTA en la tarjeta SD que ya no abre (¿renombrada en Mis Archivos?).
+   Se busca en SU carpeta un audio del mismo tamaño exacto; si falta permiso para mirar esa carpeta, se pide UNA vez por
+   canción («Ahora no» → como antes). Encontrada → misma canción: mismo lugar en las playlists, ⭐, conteo y letra. */
+async function uriRenamed(s,id,autoplay,seek,dir,seq){
+  const done=()=>{ setTimeout(()=>{ delete s._ren; },5000); };
+  const again=()=>{ if(seq===loadSeq) loadById(id,autoplay,seek,dir); done(); };   /* s._ren sigue puesto → si falla, el aviso de siempre */
+  const apply=async r=>{
+    const oldFn=s.fileName||'', oldUri=s.uri;
+    s.uri=r.uri; if(r.name){ if(!s.name || s.name===cleanName(oldFn)) s.name=cleanName(r.name); s.fileName=r.name; }
+    s.broken=false; try{ await dbPut('songs',songRecord(s)); }catch(e){}
+    try{ unhide('u:'+r.uri); }catch(e){}
+    vlog('✏️ «'+oldFn+'» → «'+(r.name||'')+'» (suelta en la SD: la encontré en su carpeta)');
+    toast(t('renFound')); renderAll(); if(seq===loadSeq) loadById(id,autoplay,seek,dir); done();
+    return oldUri;
+  };
+  let r=null; try{ r=await PM.findRenamed({uri:s.uri, size:s.size||0}); }catch(e){ r=null; }
+  if(seq!==loadSeq){ delete s._ren; return; }
+  vlog('▶ no abre «'+(s.fileName||s.name)+'» (suelta) → '+(!r? 'sin respuesta' : r.uri? 'encontrada' : r.need? 'falta permiso de «'+(r.folder||'')+'»' : r.many? r.many+' del mismo tamaño' : 'no está en «'+(r.folder||'')+'»'));
+  if(r && r.uri){ await apply(r); return; }
+  if(r && r.many){ toast(t('renMany',r.folder||'')); again(); return; }
+  if(!r || !r.need){ again(); return; }
+  /* falta permiso para mirar la carpeta: se pregunta una sola vez por canción */
+  const asked=store.get('renAsked',[]);
+  if(asked.includes(s.id)){ again(); return; }
+  store.set('renAsked',asked.concat([s.id]).slice(-300));
+  setPlayIcon();
+  const go=await modal(t('renAskT',s.name||s.fileName),b=>{ b.appendChild(el('p','m-msg',t('renAskB',r.folder||''))); const p=el('p','m-msg',t('renAskP')); p.style.opacity='.75'; p.style.fontSize='.9em'; b.appendChild(p); },
+    [[t('renNot'),()=>false,'btn-pill'],[t('renGive'),()=>true,'btn-ok']]);
+  if(seq!==loadSeq){ delete s._ren; return; }
+  if(!go){ again(); return; }
+  let tree=null; try{ tree=await PM.pickTree('', r.initial||''); }catch(e){ tree=null; }
+  if(!tree){ again(); return; }
+  let r2=null; try{ r2=await PM.findRenamed({uri:s.uri, size:s.size||0}); }catch(e){ r2=null; }
+  vlog('📁 permiso de carpeta dado → '+(!r2? 'sin respuesta' : r2.uri? 'encontrada' : r2.need? 'esa carpeta no incluye la de la canción' : r2.many? r2.many+' del mismo tamaño' : 'no está'));
+  if(r2 && r2.uri){ await apply(r2); return; }
+  if(r2 && r2.many){ toast(t('renMany',r2.folder||'')); again(); return; }
+  toast(t('renNone',s.name||s.fileName)); again();
+}
 async function retryMissing(s,id,autoplay,seek,dir,seq){
   const old=s.mid;
+  /* v51-10b: en la tarjeta SD, al renombrar desde Mis Archivos, Android a veces ni registra el nombre nuevo: se le pide que
+     vuelva a revisar ESA carpeta (solo mira) antes de buscar la canción con su nombre nuevo */
+  vlog('▶ no abre «'+(s.fileName||s.name)+'» → revisando su carpeta «'+(s.folder||'')+'»');
+  if(PM.rescan && s.folder!=null){ try{ await PM.rescan([{vol:s.vol||'*', rel:s.folder}]); }catch(e){} }   /* sin memoria anotada (vol=?) → en todas */
   for(let k=0;k<3;k++){
     await new Promise(r=>setTimeout(r,k? 2500 : 400));
     if(seq!==loadSeq) { delete s._retry; return; }
-    try{ await scanPhone(false,{mode:'only',quiet:true,silent:true}); }catch(e){}
+    /* v51-10: si el archivo de verdad no abre, la revisión la cuenta como perdida aunque Android la siga listando
+       (así la regla de «nombre nuevo» la encuentra y la toca en vez de saltarla) */
+    let muerta=false; try{ muerta=!!PM.fileOk && s.mid===old && (await PM.fileOk({mid:old, uri:''}))===false; }catch(e){}
+    try{ await scanPhone(false,{mode:'only',quiet:true,silent:true,dead:muerta? [String(old)] : []}); }catch(e){}
     let ok=false; try{ ok=PM.fileOk? await PM.fileOk({mid:s.mid==null? -1 : s.mid, uri:''}) : s.mid!==old; }catch(e){}
     vlog('reintento «'+s.name+'» '+(k+1)+'/3: número '+old+'→'+s.mid+' · '+(ok? 'sí está' : 'aún no'));
     if(seq!==loadSeq) { delete s._retry; return; }
@@ -3556,7 +3613,7 @@ function prevSong(){
   let p=qPos-1; if(p<0) p=queue.length-1;
   loadById(queue[p],true,0,-1);
 }
-function cycleRepeat(){ repeatMode=(repeatMode+1)%3; audio.loop=(repeatMode===2); store.set('repeat',repeatMode); applyModeButtons(); toast(t('rep'+repeatMode)); }
+function cycleRepeat(){ repeatMode=(repeatMode+1)%3; audio.loop=(repeatMode===2); store.set('repeat',repeatMode); applyModeButtons(); try{ castNextSync(); }catch(e){} toast(t('rep'+repeatMode)); }
 function toggleShuffle(){ shuffle=!shuffle; store.set('shuffle',shuffle); buildQueue(); applyModeButtons(); renderQueue(); updateNowText(); toast(t(shuffle?'shufOn':'shufOff')); }
 function setIdleText(){ $('curTitle').textContent=t('noSong'); $('curSub').textContent=musicSongs().length? t('chooseSong') : t('addFromLib'); }
 function resetNow(){
@@ -3601,6 +3658,17 @@ audio.addEventListener('error',async ()=>{
       if(seq!==loadSeq) return;
       setSrc(u); play(); return;
     }catch(e){}
+  }
+  /* v51-10b: si el archivo ya no está (p. ej. renombrado en la SD), buscarlo antes de saltar; una sola vez */
+  if(s.mid!=null && PM && PM.fileOk && !s._retry){
+    let okf=true; try{ okf=await PM.fileOk({mid:s.mid, uri:''}); }catch(e){}
+    if(seq!==loadSeq) return;
+    if(okf===false){ s._retry=1; stopAudio(); curBlob=null; posFor=null; retryMissing(s,currentId,true,0,1,seq); return; }
+  }
+  if(s.uri && s.mid==null && PM && PM.findRenamed && PM.fileOk && !s._ren){
+    let okf=true; try{ okf=await PM.fileOk({uri:s.uri}); }catch(e){}
+    if(seq!==loadSeq) return;
+    if(okf===false){ s._ren=1; stopAudio(); curBlob=null; posFor=null; uriRenamed(s,currentId,true,0,1,seq); return; }
   }
   toast(t('cantPlay',s.fileName,code));
   errStreak++;
@@ -3865,6 +3933,7 @@ function renderNowRadio(){
   c.appendChild(frag);
 }
 function renderQueue(){
+  try{ castNextSync(); }catch(e){}   /* V51: «Siguiente: …» al día en el TV */
   carHint();   /* v48c: la cola cambió */
   qRadioMode=nowRadioMode();
   $('queueTitle').textContent=qRadioMode? '📻 '+t('nowStations') : t('queue');
@@ -3930,6 +3999,8 @@ function modal(title, build, actions){
   return new Promise(res=>{
     const m=$('modal'), b=$('mBody'), a=$('mActions'); let done=false;
     $('mTitle').textContent=title; b.textContent=''; a.textContent='';
+    { const tt=$('mTitle'); tt.onpointerdown=tt.onpointerup=tt.onpointermove=tt.onpointercancel=tt.onpointerleave=tt.oncontextmenu=tt.ontouchstart=tt.ontouchmove=tt.ontouchend=tt.onclick=null;
+      tt.style.userSelect=tt.style.webkitUserSelect=tt.style.webkitTouchCallout=''; }   /* v51-10/12: lo pone solo 🩺 */
     const close=v=>{ if(done) return; done=true; modalOpen=false; m.classList.add('hidden'); m.onclick=null; m._close=null; res(v); tviSync(); };
     if(build) build(b,close);
     (actions||[]).forEach(([label,fn,cls])=>{ const bt=el('button',cls||'btn-pill',label); bt.onclick=()=>close(fn()); a.appendChild(bt); });
@@ -5092,7 +5163,7 @@ function widgetStations(){ const f=radios.filter(r=>r.fav && !r.tv); return (f.l
 function widgetData(){
   const d={lang:LANG, skin, kind:'idle'};
   const st=radioId && stationById(radioId);
-  if(radioId){ d.kind='radio'; d.r={id:String(radioId), name:st? st.name : 'Radio', song:radioNowTitle||'', on:!radioPaused(), fav:!!(st && st.fav), logo:st && st.logo && st.logo.length<40000? st.logo : ''}; }
+  if(radioId){ d.kind='radio'; d.r={id:String(radioId), name:st? st.name : 'Radio', song:radioNowTitle||'', on:!radioPaused(), conn:!radioPaused() && nrState!=='online', fav:!!(st && st.fav), logo:st && st.logo && st.logo.length<40000? st.logo : ''}; }
   else { const s=currentId && songById(currentId);
     if(s){ d.kind='music'; d.m={t:s.name, a:s.artist||'', on:castOn && castKind==='music'? !!castPlaying : !audio.paused, pos:Math.round((audio.currentTime||0)*1000), dur:isFinite(audio.duration)&&audio.duration>0? Math.round(audio.duration*1000) : (+s.dur||0), fav:isFavSong(s.id), shuf:!!shuffle}; } }
   d.st=widgetStations().map(r=>({id:String(r.id), n:r.name, ab:stAbbr(r.name), logo:r.logo && r.logo.length<40000? r.logo : ''}));
@@ -5101,6 +5172,19 @@ function widgetData(){
   if(sig===wLogoSig){ d.keepLogos=true; d.st.forEach(x=>{ x.logo=''; }); if(d.r) d.r.logo=''; } else wLogoSig=sig;
   if(radioId && !(d.r && d.r.on===false)) store.set('wLastSt',String(radioId));
   return d;
+}
+/* V51 (opción A): ⭐ que marcaste en un widget con Prometeo cerrado → a Favoritas (o fuera) al abrir la app */
+async function widgetFavsApply(){
+  if(!PM || !PM.widgetFavs) return;
+  if(!songs.length && (widgetFavsApply.n=(widgetFavsApply.n||0)+1)<10){ setTimeout(widgetFavsApply,2000); return; }   /* que cargue la Biblioteca primero */
+  let o={}; try{ o=await PM.widgetFavs()||{}; }catch(e){ return; }
+  let n=0;
+  for(const k of Object.keys(o)){
+    const want=!!o[k];
+    if(k.startsWith('r:')){ const st=stationById(k.slice(2))||radios.find(r=>String(r.id)===k.slice(2)); if(st && !!st.fav!==want){ st.fav=want; n++; } }
+    else { const s=songById(k); if(s && isFavSong(s.id)!==want){ await toggleFavSong(s.id); n++; } }
+  }
+  if(n){ try{ saveRadios(); renderRadio(); }catch(e){} widgetSync(); }
 }
 function widgetSync(){ try{ widgetSync0(); }catch(e){} }   /* puede llamarse antes de que todo esté listo */
 function widgetSync0(){
@@ -5159,7 +5243,7 @@ function linkCopy(meta){
 function nativeStart(){
   if(!PM || !appReady || nativeStarted) return; nativeStarted=true;
   renderLib();
-  if(PM.onControl){ PM.onControl(carControl); setTimeout(widgetSync,800); const s=currentId && songById(currentId); if(s){ sendCar(s); carState(); } }
+  if(PM.onControl){ PM.onControl(carControl); setTimeout(widgetSync,800); setTimeout(widgetFavsApply,1500); const s=currentId && songById(currentId); if(s){ sendCar(s); carState(); } }
   if(PM.onVolumes) PM.onVolumes(onVolEvent);
   if(PM.onVideoEvents) PM.onVideoEvents(onVideoEvent);
   if(PM.onEditEvents) PM.onEditEvents(onEditEvent);
@@ -5183,7 +5267,21 @@ window.__pmRepaint=function(n){ try{ const b=document.body; b.style.transform='t
 document.addEventListener('resume',()=>setTimeout(()=>releaseIfUnmounted('al volver'),600),false);
 try{ if(/[?&]recuperado=1/.test(location.search)){ history.replaceState(null,'',location.pathname); setTimeout(()=>toast(t('recovered')),1200); } }catch(e){}
 window.e2eCheck=e2eCheck; e2eCheck(); window.addEventListener('resize',()=>setTimeout(e2eCheck,150)); document.addEventListener('resume',()=>setTimeout(e2eCheck,300),false);
-document.addEventListener('resume',()=>{ setTimeout(()=>{ checkVolumes(); if(!scanning && !orgRun) scanPhone(false,{silent:true}); setTimeout(()=>fplCheck(false),3000); },800); },false);
+document.addEventListener('resume',()=>{ setTimeout(async ()=>{ checkVolumes(); if(!scanning && !orgRun){ await sdRescanSoft(); scanPhone(false,{silent:true}); } setTimeout(()=>fplCheck(false),3000); },800); },false);
+/* v51-10b: al volver a Prometeo, pedirle a Android que mire de nuevo las carpetas de la TARJETA SD / USB que tienen canciones
+   (como mucho una vez cada 2 minutos, máx. 20 carpetas). Así un cambio de nombre hecho en Mis Archivos se nota solo. Solo mira. */
+let sdRescanAt=0;
+async function sdRescanSoft(){
+  if(!PM || !PM.rescan || Date.now()-sdRescanAt<120000) return;
+  if(!vols.some(v=>isRemVol(v.name) && v.mounted)) return;   /* sin tarjeta ni USB conectada: nada que mirar */
+  /* carpetas de la SD/USB, y las de canciones sin memoria anotada (vol=?, canciones viejas): esas se miran en todas */
+  const dirs=new Map(); songs.forEach(x=>{ if(x.mid==null || x.temp || x.folder==null || !x.folder) return;
+    if(x.vol && isRemVol(x.vol) && volMounted(x.vol)) dirs.set(x.vol+'|'+x.folder,{vol:x.vol, rel:x.folder});
+    else if(!x.vol) dirs.set('*|'+x.folder,{vol:'*', rel:x.folder}); });
+  if(!dirs.size) return;
+  sdRescanAt=Date.now();
+  try{ await Promise.race([PM.rescan([...dirs.values()].slice(0,20)), new Promise(r=>setTimeout(r,9000))]); }catch(e){}
+}
   refreshVols().catch(()=>{});
   PM.hasPermission().then(ok=>{
     if(ok) return scanPhone(false).then(()=>{ checkVolumes(); setTimeout(()=>fplCheck(true),2500); });
@@ -5342,12 +5440,35 @@ async function scanPhone(manual, o){
   const copies=songs.filter(s=>s.mid==null && !s.uri && !s.temp);
   const seen=new Set(list.map(f=>String(f.id)));
   if(mode==='auto') noteNewDirs(list);   /* v47 */
+  /* v51-10: renombrada en la TARJETA SD (12 dic, «Mi Nina Bonita» → «Mi Niña Bonita»): Android a veces deja un rato la fila
+     VIEJA en su lista aunque el archivo ya no exista → la canción no salía como perdida, la regla de nombre nuevo nunca corría
+     y al tocarla se saltaba. Si aparece un archivo NUEVO del mismo tamaño exacto en la misma carpeta que una canción conocida,
+     se comprueba que el archivo de esa canción exista DE VERDAD; si no existe, cuenta como perdida (solo lee, no toca nada). */
+  const dead=new Set((o.dead||[]).map(String));
+  /* las filas viejas que ya se descubrieron se recuerdan (si no, en la próxima revisión entrarían como canción fantasma);
+     se olvidan cuando Android por fin las quita o a los 30 días */
+  const deadMem=store.get('deadMids',{}), nowD=Date.now();
+  Object.keys(deadMem).forEach(m=>{ if(!seen.has(m) || nowD-deadMem[m]>30*864e5) delete deadMem[m]; else dead.add(m); });
+  /* v48e: cuántos archivos NUEVOS (sin canción conocida) hay de cada tamaño: si se repite, no se adivina el cambio de nombre
+     (v51-10: sin contar las filas viejas ya descubiertas) */
+  const sizeNew=new Map(); list.forEach(f=>{ if(!have.has(String(f.id)) && !dead.has(String(f.id)) && f.size) sizeNew.set(f.size,(sizeNew.get(f.size)||0)+1); });
+  if(PM.fileOk){
+    for(const f of list){
+      if(have.has(String(f.id)) || dead.has(String(f.id)) || !f.size || (sizeNew.get(f.size)||0)!==1) continue;
+      const cand=songs.filter(z=>z.mid!=null && !z.temp && seen.has(String(z.mid)) && !dead.has(String(z.mid)) && (z.size||0)===f.size && (z.folder||'')===(f.folder||''));
+      for(const z of cand){
+        let okf=true; try{ okf=await Promise.race([PM.fileOk({mid:z.mid}), new Promise(r=>setTimeout(()=>r(true),2500))]); }catch(e){ okf=true; }
+        if(okf===false){ dead.add(String(z.mid)); vlog('🔎 «'+(z.fileName||z.name)+'»: Android aún la lista, pero el archivo ya no está'); }
+      }
+    }
+  }
+  dead.forEach(m=>{ seen.delete(m); if(!deadMem[m]) deadMem[m]=nowD; });
+  store.set('deadMids',deadMem);
   const lost=songs.filter(s=>s.mid!=null && !s.temp && !seen.has(String(s.mid)));
   let added=0, addedPriv=0, freedBytes=0, changed=false, newPriv=0, repaired=0, renamed=0, goneBackN=0, goneBackPl=0;
-  /* v48e: cuántos archivos NUEVOS (sin canción conocida) hay de cada tamaño: si se repite, no se adivina el cambio de nombre */
-  const sizeNew=new Map(); list.forEach(f=>{ if(!have.has(String(f.id)) && f.size) sizeNew.set(f.size,(sizeNew.get(f.size)||0)+1); });
   for(let i=0;i<list.length;i++){
     const f=list[i], k=String(f.id);
+    if(dead.has(k)) continue;   /* v51-10: fila vieja de Android (el archivo ya no está) */
     const fn=f.name || f.title || t('songDefault',i+1);
     const mime=String(f.mime||'').toLowerCase();
     const artist=(f.artist && f.artist!=='<unknown>')? f.artist : '';
@@ -6767,7 +6888,7 @@ function castReTry(){
   else {
     /* volver a conectarse al mismo TV (por su id o por su nombre) */
     const want=castRoute||{name:castRe.dev};
-    const pick=l=>{ const d=(l||[]).find(x=>(want.id && x.id===want.id) || (x.name && x.name===want.name)); if(d && castRe){ castReHook=null; PM.castConnect(d.id).catch(()=>{}); return true; } return false; };
+    const pick=l=>{ const d=(l||[]).find(x=>(want.id && x.id===want.id) || (x.name && x.name===want.name)); if(d && castRe){ castReHook=null; PM.castConnect(d.id, LANG, castSimTake()).catch(()=>{}); return true; } return false; };
     castReHook=l=>{ pick(l); };
     PM.castScan(true).then(l=>{ pick(l); }).catch(()=>{});
     setTimeout(()=>{ if(castReHook && castRe){ castReHook=null; PM.castScan(false).catch(()=>{}); } },9000);
@@ -6872,6 +6993,46 @@ function castRender0(){
   $('castPrev').classList.toggle('hidden',!castKind); $('castNext').classList.toggle('hidden',!castKind); $('castPlay').classList.toggle('hidden',!castKind);
 }
 function castErr(e){ const m=String(e||''); toast(t(m==='noWifi'?'castNoWifi':m==='noSession'?'castConnFail':'castFail')); }
+/* V51 · 🛰️ receptor propio (aprobado 11 dic, A×4): datos extra para lo que dibuja el TV.
+   Idioma del teléfono, de dónde suena («Biblioteca • 74 de 142») y «Siguiente: …». Lo privado 🔒 nunca sale. */
+function castNextTitle(){
+  if(!queue.length || qPos<0 || repeatMode===2) return '';
+  let p=qPos+1;
+  if(p>=queue.length){ if(repeatMode!==1 || shuffle) return ''; p=0; }
+  const s=songById(queue[p]); if(!s || s.priv || queue[p]===currentId) return '';
+  return carMeta(s).title||'';
+}
+function castCd(kind, extra){
+  const o={lang:LANG};
+  if(kind==='music'){ const s=currentId!=null? songById(currentId) : null;
+    o.src=(s && s.priv)? '' : sourceName()+' • '+t('ofN',qPos+1,queue.length); o.next=castNextTitle(); castNextLast=o.next; }
+  return Object.assign(o, extra||{});
+}
+let castNextLast=null;
+/* V51 · 🎤 letra en el TV (aprobado 11 dic, A×4): sale si en «Ahora» tienes la vista 📝 Letra (lo que ves es lo que ve el TV).
+   Solo la letra que tú pusiste; viaja por tu Wi-Fi. Canciones privadas 🔒: nunca. */
+let castLyrKey=null;
+function castLyrSync(force){
+  if(!castOn || castKind!=='music' || !PM.castMsg) return;
+  const s=currentId!=null? songById(currentId) : null;
+  const show=!!(s && !s.priv && nowView==='lyr' && !radioId && lyrCur && lyrFor===s.id);
+  const key=show? s.id+'|'+lyrOff(s.id)+'|'+lyrCur.lines.length : 'off';
+  if(!force && key===castLyrKey) return;
+  const sameLyr=castLyrKey && show && castLyrKey.split('|')[0]===s.id && castLyrKey.split('|')[2]===String(lyrCur.lines.length);
+  castLyrKey=key;
+  let o;
+  if(!show) o={lyr:null};
+  else if(sameLyr && !force) o={off:Math.round(lyrOff(s.id)*1000)};
+  else o={lyr:{timed:!!lyrCur.timed, lines:lyrCur.lines.slice(0,400).map(l=>lyrCur.timed? {t:Math.round(l.t*1000), x:String(l.tx||'').slice(0,160)} : {x:String(l.tx||'').slice(0,160)})}, off:Math.round(lyrOff(s.id)*1000)};
+  PM.castMsg(o).catch(()=>{});
+}
+function castNextSync(){
+  if(!castOn || castKind!=='music' || !PM.castMsg) return;
+  const n=castNextTitle(); if(n===castNextLast) return;
+  castNextLast=n; PM.castMsg({next:n}).catch(()=>{});
+}
+let appEnPausa=false;   /* v51-7: Prometeo en segundo plano (Cordova «pause»/«resume») */
+document.addEventListener('pause',()=>{ appEnPausa=true; },false); document.addEventListener('resume',()=>{ appEnPausa=false; },false);
 function castSong(s,posSec,autoplay){
   /* v49: también las de la tarjeta SD / USB o elegidas a mano (no tienen número del teléfono, pero sí su dirección «content://») */
   const doc= s.mid==null && /^content:/i.test(s.uri||'');
@@ -6883,8 +7044,11 @@ function castSong(s,posSec,autoplay){
   if(!audio.paused) audio.pause();
   const my=++castArtSeq;
   /* v49-5 (#35): primero la portada (sale del mismo archivo, es rápido; máx. 2,5 s) y luego al TV con ella */
-  castArtForSong(s).then(art=>{ if(my!==castArtSeq || !castOn) return;
-    PM.castLoad({kind:'music', mid:doc? -1 : s.mid, uri:doc? s.uri : '', ext:ext.toLowerCase(), mime:s.mime||'', title:m.title, artist:m.artist||'', pos:Math.round((posSec||0)*1000), dur:s.duration||0, art:art||''}).catch(castErr);
+  /* v51-7: con Prometeo en segundo plano no se espera la portada (Android no deja dibujarla y la canción se quedaba
+     esperando, sobre todo las de la SD): va enseguida y la portada la saca Android del archivo (artFile). */
+  const bg=(document.hidden || appEnPausa) && !carCoverB64(s);
+  (bg? Promise.resolve('') : castArtForSong(s)).then(art=>{ if(my!==castArtSeq || !castOn) return;
+    PM.castLoad({kind:'music', mid:doc? -1 : s.mid, uri:doc? s.uri : '', ext:ext.toLowerCase(), mime:s.mime||'', title:m.title, artist:m.artist||'', pos:Math.round((posSec||0)*1000), dur:s.duration||0, art:art||'', artFile:!art && !s.priv, cd:castCd('music')}).then(()=>setTimeout(()=>castLyrSync(true),1200)).catch(castErr);
   });
 }
 /* v49-5 (#35): portada de una canción del teléfono/SD para el TV (JPEG en base64). Privadas 🔒: sin portada. */
@@ -6910,7 +7074,7 @@ function castSrvSong(s,posSec){
   const m=carMeta(s);
   castKind='music'; castTitle=m.title; castPlaying=true; castPos=(posSec||0)*1000; castDur=s.dur||0; castRender(); ++castArtSeq;
   if(!audio.paused) audio.pause();
-  PM.castLoad({kind:'music', srv:s.srv, sid:s.sid, cover:s.cover||'', ext, mime:s.mime||'', title:m.title, artist:m.artist||'', pos:Math.round((posSec||0)*1000), dur:s.dur||0}).catch(castErr);
+  PM.castLoad({kind:'music', srv:s.srv, sid:s.sid, cover:s.cover||'', ext, mime:s.mime||'', title:m.title, artist:m.artist||'', pos:Math.round((posSec||0)*1000), dur:s.dur||0, cd:castCd('music')}).then(()=>setTimeout(()=>castLyrSync(true),1200)).catch(castErr);
 }
 function castRadio(url, st, plain){
   castKind='radio'; castTitle=st.name||''; castPlaying=false; castBuf=true; castWasLive=false; castRender();
@@ -6922,7 +7086,7 @@ function castRadio(url, st, plain){
     PM.castCmd('stop').catch(()=>{}); castBuf=false; onRadioNative({type:'error',value:'cast'}); castRender(); };
   req=castWatch('radio', true, fail);
   castLog('📻 '+(st.name||'')+(plain? ' (chorro)' : ''));
-  PM.castLoad({kind:'radio', url, relay:true, plain:!!plain, req, title:st.name||'Prometeo Radio', artist:st.tv? t('tvAudioCar') : t('radioLiveCar'), art:(st.logo && !st.priv && !st.lk && /^data:image\//.test(st.logo))? st.logo : ''})   /* v49-5 (#35) */.catch(e=>{ castWatchDone(); castErr(e); castBuf=false; onRadioNative({type:'state',value:'paused'}); castRender(); });
+  PM.castLoad({kind:'radio', url, relay:true, plain:!!plain, req, title:st.name||'Prometeo Radio', artist:st.tv? t('tvAudioCar') : t('radioLiveCar'), art:(st.logo && !st.priv && !st.lk && /^data:image\//.test(st.logo))? st.logo : '', cd:castCd('radio',{sub:(st.priv||st.lk)? '' : (st.country||st.genre||'')})})   /* v49-5 (#35) */.catch(e=>{ castWatchDone(); castErr(e); castBuf=false; onRadioNative({type:'state',value:'paused'}); castRender(); });
 }
 function castTv(ch, pool){
   if(radioId) stopRadio(false);
@@ -6942,7 +7106,7 @@ function castTvLoad(ch, relay){
   const req=castWatch('tv', relay, fail);
   const priv=chLockedU(ch.u);   /* v48e: 🔒 el nombre de un canal privado no sale del teléfono */
   castLog('📺 '+(priv? t('tvPrivCh') : ch.n)+(relay? ' (por el teléfono)' : ' (directo)'));
-  PM.castLoad({kind:'tv', url:ch.u, relay, req, title:priv? t('tvPrivCh') : ch.n, artist:priv? '' : (ch.g||''), logo:(!priv && ch.l)? ch.l : ''})   /* v49-5 (#35) */.catch(e=>{ castWatchDone(); castBuf=false; castRender(); castErr(e); });
+  PM.castLoad({kind:'tv', url:ch.u, relay, req, title:priv? t('tvPrivCh') : ch.n, artist:priv? '' : (ch.g||''), logo:(!priv && ch.l)? ch.l : '', cd:castCd('tv')})   /* v49-5 (#35) */.catch(e=>{ castWatchDone(); castBuf=false; castRender(); castErr(e); });
 }
 function castMove(dir){
   if(castKind==='music') { if(dir>0) nextSong(false); else prevSong(); }
@@ -6961,12 +7125,27 @@ function castTakeOver(){
   if(tvInlineCh){ const ch=tvInlineCh, pool=tviPool; castTv(ch,pool); return; }
   if(currentId && !audio.paused){ const s=songById(currentId); if(s) castSong(s, audio.currentTime||0, true); }
 }
+/* V51-3: lo que cuenta la página del TV (receptor propio) → 🩺 Diagnóstico › Chromecast */
+let castRxInicios=0;
+/* V50 plan B: si el TV no cargó la página de Prometeo, Java reconecta solo con el respaldo; aquí solo se avisa (opción A) */
+let castPlanBDev=null, castSimNext=false;
+function castSimTake(){ const v=castSimNext; castSimNext=false; return v; }
+function castRx(raw){
+  let o={}; try{ o=JSON.parse(raw||'{}')||{}; }catch(e){ return; }
+  if(o.ev==='hola'){ castLog('🛰️ TV contestó (página '+(o.v||'?')+')'); return; }
+  if(o.ev==='inicio'){ castRxInicios++; castLog((castRxInicios>1? '⚠️ ' : '')+'🛰️ TV: página '+(o.v||'?')+(castRxInicios>1? ' se reinició' : ' lista')); }
+  else if(o.ev==='estado') castLog('🛰️ TV↩ '+String(o.st||'?').toLowerCase()+(o.k? ' ('+o.k+')' : ''));
+  else if(o.ev==='error') castLog('⚠️ TV: '+String(o.m||'error').slice(0,90)+(o.l? ' · línea '+o.l : ''));
+}
 function onCastEvent(ev){
   if(!ev || !ev.type) return;
+  if(ev.type==='castRx'){ castRx(ev.msg); return; }
+  if(ev.type==='castPlanPaso'){ castLog('🛟 '+String(ev.txt||'')); return; }
+  if(ev.type==='castPlanB'){ castPlanBDev=castDevName||''; castLog('🛟 '+(String(ev.why||'').indexOf('sinRespuesta')===0? 'la página no contestó' : 'la página no cargó'+(ev.why? ' ('+ev.why+')' : ''))+' → usando el '+(ev.to==='google'? 'receptor básico de Google' : 'respaldo')); return; }
   if(ev.type==='castRoutes'){ if(castPicker) castPicker(ev.list||[]); if(castReHook) castReHook(ev.list||[]); return; }
   if(ev.type==='castInfo'){ castModeFor[ev.req]=ev.mode; castLog('ℹ️ '+(ev.mode==='hls'?'en pedacitos':ev.mode==='relay'?'por el teléfono':ev.mode==='fail'?'no se pudo abrir':ev.mode)+' · '+(ev.mime||'?')+(ev.seg?' ('+ev.seg+')':'')+' · '+(ev.host||'')+(ev.why?' · ❗ '+ev.why:'')); return; }
   if(ev.type==='cast'){
-    if(ev.state==='connected'){ const was=castOn; castOn=true; castDevName=ev.device||castDevName; castRender(); if(!was){ if(castRe){ castLog('📡 '+t('creBackTv',castDevName)); castReHook=null; } else toast(t('castOn',castDevName)); castTakeOver(); } }
+    if(ev.state==='connected'){ const was=castOn; if(!was) castRxInicios=0; castOn=true; castDevName=ev.device||castDevName; castRender(); if(!was){ if(castRe){ castLog('📡 '+t('creBackTv',castDevName)); castReHook=null; } else if(castPlanBDev!==null) toast(t('castSencillo',castDevName),5000); else toast(t('castOn',castDevName)); castPlanBDev=null; castTakeOver(); } }
     else if(ev.state==='suspended'){
       /* v48e: el TV dejó de responder (desenchufado, apagado, se fue la señal): Android avisa «suspendido» antes de cerrar */
       castLog('⏳ el TV dejó de responder'+(ev.err!=null?' (motivo '+ev.err+')':'')); castSuspAt=Date.now();
@@ -6985,7 +7164,7 @@ function onCastEvent(ev){
         if(k==='music' && currentId && castPos>0){ try{ audio.currentTime=castPos/1000; }catch(e){} }
         toast(t('castOff')); }
       castRender(); setPlayIcon(); }
-    else if(ev.state==='failed'){ castOn=false; castRender(); toast(t('castConnFail')); }
+    else if(ev.state==='failed'){ castOn=false; castPlanBDev=null; castRender(); toast(t('castConnFail')); }
     return;
   }
   if(ev.type==='castStatus' && castOn){
@@ -7045,7 +7224,7 @@ async function openCastPicker(){
   const draw=()=>{ if(!box) return; box.textContent='';
     if(!list.length){ box.appendChild(el('p','m-msg',t('castSearching'))); const h=el('p','field-help',t('castNone')); h.style.opacity='.75'; box.appendChild(h); return; }
     list.forEach(d=>{ const b=el('button','m-item cast-dev'+(d.on?' on':'')); b.appendChild(el('span','cd-ic',d.on?'📡':'📺')); const i=el('div','song-info'); i.appendChild(el('b',null,d.name)); if(d.desc) i.appendChild(el('small',null,d.desc)); b.appendChild(i);
-      b.onclick=()=>{ $('modal')._close && $('modal')._close(null); if(d.on) return; toast(t('castConnecting',d.name)); castDevName=d.name; castRoute={id:d.id,name:d.name}; store.set('castRoute',castRoute); PM.castConnect(d.id).catch(()=>toast(t('castConnFail'))); };
+      b.onclick=()=>{ $('modal')._close && $('modal')._close(null); if(d.on) return; toast(t('castConnecting',d.name)); castDevName=d.name; castRoute={id:d.id,name:d.name}; store.set('castRoute',castRoute); PM.castConnect(d.id, LANG, castSimTake()).catch(()=>toast(t('castConnFail'))); };
       box.appendChild(b); }); };
   castPicker=l=>{ list=l; draw(); };
   try{ list=await PM.castScan(true); }catch(e){ list=[]; }
@@ -7302,7 +7481,7 @@ async function lyrLoad2(s){
   if(!r) setTimeout(()=>{ if(lyrCache.get(s.id)===null) lyrCache.delete(s.id); },15000);   /* v48b: si copias la letra después, se vuelve a buscar */
   return r;
 }
-function setNowView(v){ nowView=v; store.set('nowView',v); renderNowView(); }
+function setNowView(v){ nowView=v; store.set('nowView',v); renderNowView(); castLyrSync(false); }
 function renderNowView(){
   const lyr=nowView==='lyr' && !radioId;
   $('vbox').classList.toggle('lyr-on',lyr); $('modes').classList.toggle('hidden',lyr);
@@ -7320,7 +7499,7 @@ async function lyrRefresh(force){
   if(seq!==lyrSeq) return;
   lyrCur=L; lyrFor=s? s.id : null; lyrIdx=-1;
   if(nowView==='lyr' && !radioId){ lyrRender(s); lyrDrawn=nowView+(s? s.id : ''); } else lyrDrawn=null;
-  karaBigMaybe();
+  karaBigMaybe(); castLyrSync(false);
 }
 function lyrRender(s){
   const box=$('lyr'); box.textContent=''; box.scrollTop=0;
@@ -7336,11 +7515,12 @@ function lyrRender(s){
   lyrCur.lines.forEach((ln,i)=>{
     const d=el(lyrCur.timed?'button':'div','lyr-ln',ln.tx||'♪'); d.dataset.i=i;
     if(lyrCur.timed) d.onclick=()=>{
-      if(castOn && castKind==='music'){ castPos=Math.round(ln.t*1000)+10; PM.castCmd('seek',castPos).catch(()=>{}); lyrUserScroll=0; lyrTick(true); return; }   /* en el TV */
-      if(isFinite(audio.duration)){ audio.currentTime=Math.min(audio.duration-0.2,ln.t+0.01); if(audio.paused) play(); lyrUserScroll=0; lyrTick(true); } };
+      if(castOn && castKind==='music'){ castPos=Math.max(0,Math.round((ln.t-lyrOff())*1000)+10); PM.castCmd('seek',castPos).catch(()=>{}); lyrUserScroll=0; lyrTick(true); return; }   /* en el TV */
+      if(isFinite(audio.duration)){ audio.currentTime=Math.max(0,Math.min(audio.duration-0.2,ln.t-lyrOff()+0.01)); if(audio.paused) play(); lyrUserScroll=0; lyrTick(true); } };
     list.appendChild(d);
   });
   box.appendChild(list);
+  if(lyrCur.timed) box.appendChild(lyrTimeBar(s));   /* V51 ⏱ */
   const foot=el('div','lyr-foot'); if(lyrCur.timed) foot.appendChild(el('small',null,t('lyrTap')));
   const pb=el('button','lyr-chg','📂 '+t('lyrChange')); pb.onclick=()=>lyrPick(s); foot.appendChild(pb);   /* v48b: cambiar la letra cuando quieras */
   if(lyrPicked()[s.id]){ const qb=el('button','lyr-chg','✕ '+t('lyrRemove')); qb.onclick=()=>lyrUnpick(s); foot.appendChild(qb); }
@@ -7349,8 +7529,24 @@ function lyrRender(s){
 }
 /* v48b: con el Chromecast la canción suena en el TV: la letra sigue el tiempo del TV */
 var lcpV=-1, lcpAt=0, lyrCastIv=null;
-function lyrPos(){
-  if(castOn && castKind==='music'){ const now=Date.now(); if(castPos!==lcpV){ lcpV=castPos; lcpAt=now; } return (castPos+(castPlaying? Math.min(now-lcpAt,1500) : 0))/1000; }
+/* V51 · ⏱ ajuste de la letra por canción (segundos; + = la letra iba atrasada → se adelanta) */
+function lyrOff(id){ const o=store.get('lyrOff',{}); const v=o && typeof o==='object'? +o[id==null? currentId : id] : 0; return isFinite(v)? v : 0; }
+function lyrOffSet(id,v){ const o=store.get('lyrOff',{})||{}; v=Math.round(Math.max(-30,Math.min(30,v))*10)/10; if(v) o[id]=v; else delete o[id]; store.set('lyrOff',o); }
+function lyrOffTxt(v){ const n=Math.abs(v).toFixed(1).replace('.',LANG==='en'?'.':','); return (v>0?'+':v<0?'−':'')+n+' s'; }
+function lyrTimeBar(s){
+  const w=el('div','lyr-time'); w.id='lyrTime';
+  const row=el('div','row'); const m=el('button',null,'−'), lb=el('div','lbl'), pl=el('button',null,'+');
+  m.setAttribute('aria-label',t('lyrEarly')); pl.setAttribute('aria-label',t('lyrLate'));
+  const draw=()=>{ const v=lyrOff(s.id); lb.textContent=''; lb.appendChild(document.createTextNode(t('lyrTime'))); lb.appendChild(el('b',null,lyrOffTxt(v))); rs.classList.toggle('hidden',!v); };
+  const go=d=>{ lyrOffSet(s.id, lyrOff(s.id)+d); draw(); lyrUserScroll=0; lyrTick(true); castLyrSync(false); };
+  m.onclick=()=>go(-0.5); pl.onclick=()=>go(0.5);
+  row.appendChild(m); row.appendChild(lb); row.appendChild(pl); w.appendChild(row);
+  const rs=el('button','rst',t('lyrReset')); rs.onclick=()=>{ lyrOffSet(s.id,0); draw(); lyrTick(true); castLyrSync(false); }; w.appendChild(rs);
+  draw(); return w;
+}
+function lyrPos(){ return lyrPos0()+lyrOff(); }
+function lyrPos0(){
+  if(castOn && castKind==='music'){ const now=Date.now(); if(castPos!==lcpV){ lcpV=castPos; lcpAt=now; } return (castPos+(castPlaying? Math.min(now-lcpAt,6000) : 0))/1000; }   /* V51-3: si el TV tarda en avisar, la letra sigue avanzando sola (antes se paraba a los 1,5 s) */
   return audio.currentTime||0;
 }
 function lyrCastWatch(){
@@ -8524,7 +8720,19 @@ async function diagnose(){
   { const sl=window.scrLog||[]; if(sl.length){ lines.push(''); lines.push('— Pantalla al volver —'); sl.slice(-8).forEach(x=>lines.push(x)); } }   /* v48e */
   if(volLog.length){ lines.push(''); lines.push('— Memorias y carpetas —'); volLog.forEach(x=>lines.push(x)); }
   if(castLogList.length){ lines.push(''); lines.push('— Chromecast —'); castLogList.forEach(x=>lines.push(x)); }
-  modal(t('diagT'),bx=>{ const pre=el('p','m-msg',lines.join('\n')); pre.style.whiteSpace='pre-line'; pre.style.userSelect='text'; bx.appendChild(pre); },[[t('close'),()=>null,'btn-ok']]);
+  modal(t('diagT'),bx=>{ const pre=el('p','m-msg',lines.join('\n')); pre.style.whiteSpace='pre-line'; pre.style.userSelect='text'; bx.appendChild(pre);
+    /* v51-10 (opción C, 12 dic): 🧪 escondido; mantener presionado el título 2 s lo muestra hasta cerrar Diagnóstico */
+    /* v51-13 (12 dic, 09:39): en su Samsung el «mantener presionado» no llegaba; ahora 5 TOQUES seguidos al título
+       (como el modo desarrollador de Android). Al quinto: aviso, aparece el botón y la ventana baja sola hasta él. */
+    const tt=$('mTitle'); let taps=0, tapT=null;
+    tt.style.userSelect='none'; tt.style.webkitUserSelect='none';
+    tt.onclick=()=>{ taps++; clearTimeout(tapT); tapT=setTimeout(()=>{ taps=0; },1500);
+      if(taps<5) return; taps=0; clearTimeout(tapT);
+      const sb=$('mActions').querySelector('.simB'); if(!sb || !sb.classList.contains('hidden')) return;
+      sb.classList.remove('hidden'); if(navigator.vibrate) try{ navigator.vibrate(25); }catch(x){}
+      toast(t('simShow'));
+      try{ const sh=tt.closest('.sheet'); if(sh) sh.scrollTo({top:sh.scrollHeight, behavior:'smooth'}); sb.scrollIntoView({block:'end', behavior:'smooth'}); }catch(e){} };
+  },[[t('simB'),()=>{ castSimNext=true; setTimeout(()=>toast(t('simBOn'),5000),300); return null; },'btn-pill simB hidden'],[t('close'),()=>null,'btn-ok']]);
 }
 $('btnVer').textContent='v'+VERSION; document.title='Prometeo Player v'+VERSION;   /* v47: una sola fuente de la versión */
 $('btnVer').onclick=()=>{ toast(t('diagnosing')); diagnose(); };

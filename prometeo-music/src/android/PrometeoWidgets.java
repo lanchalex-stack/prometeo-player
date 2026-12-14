@@ -34,7 +34,7 @@ import java.util.Locale;
 
 /**
  * v47: 📱 los 3 widgets de Prometeo (mini, grande y mis radios).
- * Son solo controles remotos: no reproducen nada por su cuenta, le mandan la orden a Prometeo.
+ * Le mandan la orden a Prometeo; V51: si está cerrado, suena con el reproductor propio (AutoPlayer) sin abrir la app.
  * Cada widget guarda su propio color (igual que la app o un skin) y su fondo (oscuro, transparente o claro).
  * No se recopila nada: los datos se quedan en el teléfono (SharedPreferences de la app).
  */
@@ -61,10 +61,12 @@ public class PrometeoWidgets {
         @Override public void onReceive(Context ctx, Intent i) {
             String c = i.getStringExtra("c"), a = i.getStringExtra("a");
             if (c == null) return;
-            if (!PrometeoMusic.widgetCmd(c, a)) {
-                /* Prometeo está cerrado: se abre y hace lo que pediste */
-                try { ctx.startActivity(openIntent(ctx, c, a)); } catch (Exception ignored) { }
-            }
+            if (PrometeoMusic.widgetCmd(c, a)) return;
+            /* V51: Prometeo está cerrado → suena aquí mismo, sin abrir la app (boceto aprobado 11 dic).
+               Solo si no se puede (recién instalada, sin lista guardada) se abre Prometeo, como antes. */
+            boolean ok = false;
+            try { ok = AutoPlayer.widget(ctx, c, a); } catch (Throwable ignored) { }
+            if (!ok) { try { ctx.startActivity(openIntent(ctx, c, a)); } catch (Exception ignored) { } }
         }
     }
 
@@ -193,6 +195,7 @@ public class PrometeoWidgets {
             case "paused": v = new String[]{"En pausa · toca una emisora", "Paused · tap a station", "Em pausa · toque numa rádio", "En pause · touchez une station"}; break;
             case "start": v = new String[]{"Toca ▶ para empezar", "Tap ▶ to start", "Toque ▶ para começar", "Touchez ▶ pour commencer"}; break;
             case "open": v = new String[]{"Abrir app", "Open app", "Abrir app", "Ouvrir l'app"}; break;
+            case "conn": v = new String[]{"◌ Conectando…", "◌ Connecting…", "◌ Conectando…", "◌ Connexion…"}; break;
             case "noSt": v = new String[]{"Marca ⭐ tus emisoras en Prometeo", "Star ⭐ your stations in Prometeo", "Marque ⭐ suas rádios no Prometeo", "Marquez ⭐ vos stations dans Prometeo"}; break;
             default: return k;
         }
@@ -215,9 +218,8 @@ public class PrometeoWidgets {
         return PendingIntent.getActivity(c, req, openIntent(c, cmd, arg), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    /** Si Prometeo está abierto, el botón le manda la orden sin abrirlo; si está cerrado, lo abre y la hace */
+    /** V51: el botón le manda la orden a Prometeo (abierto) o al reproductor propio (cerrado), sin abrir la app */
     static PendingIntent cmd(Context c, int req, String cmd, String arg) {
-        if (!PrometeoMusic.alive()) return open(c, req, cmd, arg);
         Intent i = new Intent(c, Cmd.class).putExtra("c", cmd).putExtra("a", arg == null ? "" : arg);
         i.setData(Uri.parse("prometeo-widget://" + cmd + "/" + (arg == null ? "" : Uri.encode(arg))));
         return PendingIntent.getBroadcast(c, req, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -255,7 +257,7 @@ public class PrometeoWidgets {
         if (radio) {
             title = ra.optString("name", "Radio"); playing = ra.optBoolean("on");
             String song = ra.optString("song", "");
-            s2 = tr(d, "live") + (song.isEmpty() ? "" : " · " + song);
+            s2 = ra.optBoolean("conn") ? tr(d, "conn") : tr(d, "live") + (song.isEmpty() ? "" : " · " + song);   /* V51 (opción A) */
             v.setTextColor(id(c, "pw_sub"), acc == 0xFFFFFFFF && light ? 0xFF000000 : acc);
         } else if ("music".equals(kind) && mu != null) {
             title = mu.optString("t", title); playing = mu.optBoolean("on");
@@ -305,11 +307,12 @@ public class PrometeoWidgets {
     static void radios(Context c, RemoteViews v, JSONObject d, int[] col, boolean light, int txt, int ppBg, int ppIc, int req) {
         JSONObject ra = d.optJSONObject("r");
         boolean on = ra != null && "radio".equals(d.optString("kind")) && ra.optBoolean("on");
+        boolean conn = on && ra.optBoolean("conn");   /* V51 (opción A): «◌ Conectando…» con borde punteado hasta que suena */
         String curId = on ? ra.optString("id", "") : "";
         if (on) {
             v.setTextViewText(id(c, "pw_title"), ra.optString("name", "Radio"));
             String song = ra.optString("song", "");
-            v.setTextViewText(id(c, "pw_sub"), tr(d, "live") + (song.isEmpty() ? "" : " · " + song));
+            v.setTextViewText(id(c, "pw_sub"), conn ? tr(d, "conn") : tr(d, "live") + (song.isEmpty() ? "" : " · " + song));
             v.setTextColor(id(c, "pw_sub"), col[0] == 0xFFFFFFFF && light ? 0xFF000000 : col[0]);
             v.setInt(id(c, "pw_pp_bg"), "setColorFilter", ppBg);
             v.setImageViewResource(id(c, "pw_pp_ic"), res(c, "drawable", "pw_ic_pause"));
@@ -324,7 +327,8 @@ public class PrometeoWidgets {
         }
         v.setOnClickPendingIntent(id(c, "pw_pp"), cmd(c, req + 2, "radioPP", null));
         JSONArray st = d.optJSONArray("st");
-        Bitmap tOff = tile(light ? 0xFFE4E6EA : 0xFF1E1F23, light ? 0xFFD2D5DB : 0xFF2C2D33, false), tOn = tile(light ? 0xFFFFFFFF : 0xFF14181A, col[0], true);
+        Bitmap tOff = tile(light ? 0xFFE4E6EA : 0xFF1E1F23, light ? 0xFFD2D5DB : 0xFF2C2D33, false),
+               tOn = conn ? tileDashed(light ? 0xFFFFFFFF : 0xFF14181A, col[0]) : tile(light ? 0xFFFFFFFF : 0xFF14181A, col[0], true);
         int lb = light ? 0xCC000000 : 0xD9FFFFFF;
         for (int i = 0; i < 8; i++) {
             String p = "pw_t" + i;
@@ -407,6 +411,20 @@ public class PrometeoWidgets {
     }
 
     /** cuadrito de una emisora (con brillo si es la que suena) */
+    /** V51: emisora conectándose (1–3 s): borde punteado del color del skin */
+    static Bitmap tileDashed(int fill, int stroke) {
+        int s = 120, r = 30;
+        Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(out);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(fill);
+        cv.drawRoundRect(new RectF(8, 8, s - 8, s - 8), r - 4, r - 4, p);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(6); p.setColor(stroke);
+        p.setPathEffect(new android.graphics.DashPathEffect(new float[]{14, 9}, 0));
+        cv.drawRoundRect(new RectF(9, 9, s - 9, s - 9), r - 4, r - 4, p);
+        return out;
+    }
+
     static Bitmap tile(int fill, int stroke, boolean glow) {
         int s = 120, r = 30;
         Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);

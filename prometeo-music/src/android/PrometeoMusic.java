@@ -12,6 +12,7 @@ import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.net.Uri;
 import android.os.Build;
+import android.provider.DocumentsContract;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -583,7 +584,8 @@ public class PrometeoMusic extends CordovaPlugin {
                                 cb.success(o); break;
                             }
                             case "castScan": c.scan(a.optBoolean(0, true)); cb.success(c.routes()); break;
-                            case "castConnect": if (c.connect(a.optString(0, ""))) cb.success(); else cb.error("notFound"); break;
+                            case "castConnect": if (c.connect(a.optString(0, ""), a.optString(1, ""), a.optBoolean(2, false))) cb.success(); else cb.error("notFound"); break;
+                            case "castMsg": c.message(a.optJSONObject(0)); cb.success(); break;   /* V51 */
                             case "castDisconnect": c.disconnect(); cb.success(); break;
                             case "castLoad": {
                                 JSONObject o = a.optJSONObject(0);
@@ -806,6 +808,14 @@ public class PrometeoMusic extends CordovaPlugin {
             return true;
         }
         /* v45c: ¿el archivo de esta canción sigue al alcance? (si la memoria USB se expulsó, ya no) */
+        if ("findRenamed".equals(action)) {   /* v51-12: canción suelta de la SD renombrada → buscarla en su carpeta */
+            final JSONObject q = args.optJSONObject(0);
+            cordova.getThreadPool().execute(new Runnable() { public void run() {
+                try { cb.success(Library.findRenamed(cordova.getContext(), q == null ? "" : q.optString("uri", ""), q == null ? -1 : q.optLong("size", -1))); }
+                catch (Exception e) { cb.error(String.valueOf(e.getMessage())); }
+            } });
+            return true;
+        }
         if ("fileOk".equals(action)) {
             final JSONObject q = args.optJSONObject(0);
             cordova.getThreadPool().execute(new Runnable() { public void run() {
@@ -855,6 +865,9 @@ public class PrometeoMusic extends CordovaPlugin {
                 if (v != null) { try { i = v.createOpenDocumentTreeIntent(); } catch (Exception ignored) { i = null; } }
             }
             if (i == null) i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            /* v51-12: abrir el selector ya en la carpeta de la canción */
+            String ini = args.optString(1, "");
+            if (ini.length() > 0 && Build.VERSION.SDK_INT >= 26) { try { i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(ini)); } catch (Exception ignored) { } }
             try { cordova.startActivityForResult(this, i, REQ_TREE); }
             catch (Exception e) { pickCallback = null; cb.error("nopicker"); }
             return true;
@@ -921,6 +934,11 @@ public class PrometeoMusic extends CordovaPlugin {
             return true;
         }
         /* ---- v47: compartir el archivo de una canción o un video con el menú de Android (la persona elige a dónde) ---- */
+        /* V51: ⭐ que marcaste en el widget con Prometeo cerrado (opción A): la app las pone en Favoritas al abrirse */
+        if ("widgetFavs".equals(action)) {
+            try { cb.success(AutoPlayer.takeFavs(cordova.getContext())); } catch (Exception e) { cb.success(new JSONObject()); }
+            return true;
+        }
         if ("widgetData".equals(action)) {
             final JSONObject o = args.optJSONObject(0);
             cordova.getThreadPool().execute(new Runnable() { public void run() {
@@ -2546,7 +2564,9 @@ public class PrometeoMusic extends CordovaPlugin {
         tvCallback = null; VideoActivity.events = null; LocalVideoActivity.events = null; videoCallback = null;
         if (tvInline != null) { tvInline.release(); tvInline = null; }
         if (edPreview != null) { edPreview.release(); edPreview = null; }
-        if (castHelper != null) { castHelper.release(); castHelper = null; }
+        /* V51 (opción A, 11 dic): al cerrar Prometeo deslizando, el TV también se apaga (regla de doña Lola).
+           El carro con Android Auto mantiene su excepción (arriba): eso es solo para el audio del carro. */
+        if (castHelper != null) { try { if (castHelper.isConnected()) castHelper.disconnect(); } catch (Throwable ignored) { } castHelper.release(); castHelper = null; }
         castCallback = null;
     }
 
