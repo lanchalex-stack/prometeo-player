@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prometeo · prueba del TV (V51)</title>
+<!-- Página de prueba para abrir en Chrome de la PC. Manda la página de prueba al Chromecast y muestra los resultados.
+     No guarda ni envía datos a nadie. Se borra cuando termine la prueba. -->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0d10;color:#e9ecef;font-family:Roboto,Arial,sans-serif;max-width:860px;margin:0 auto;padding:28px 20px}
+h1{font-size:28px}h1 span{color:#22d3ee}
+.sub{color:#9aa3ad;margin:6px 0 22px;line-height:1.45}
+.paso{background:#14191d;border-radius:18px;padding:18px 20px;margin-bottom:14px}
+.paso b{color:#fff}
+label{display:block;color:#9aa3ad;font-size:14px;margin-bottom:6px}
+input{width:200px;font-size:20px;padding:8px 12px;border-radius:10px;border:1px solid #2c3640;background:#0d1114;color:#fff;letter-spacing:2px;text-transform:uppercase}
+button{font-size:17px;font-weight:bold;border:none;border-radius:24px;padding:11px 20px;margin:6px 8px 0 0;background:#22d3ee;color:#000;cursor:pointer}
+button.sec{background:#26313a;color:#e9ecef}
+button:disabled{opacity:.35;cursor:default}
+#estado{margin-top:10px;font-weight:bold}
+#log{background:#05080a;border-radius:14px;padding:14px;font-family:monospace;font-size:15px;line-height:1.55;white-space:pre-wrap;min-height:160px;color:#9fe}
+.ok{color:#5ee08a}.mal{color:#ff8a65}
+</style>
+<script>window.__onGCastApiAvailable=function(ok){ if(ok) listo(); else document.getElementById('estado').textContent='❌ Este navegador no tiene Cast. Usa Google Chrome.'; };</script>
+<script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1"></script>
+</head>
+<body>
+<h1>🧪 Prometeo · <span>prueba del TV</span> (V51)</h1>
+<div class="sub">Mide si el Chromecast aguanta <b>un logo GIF moviéndose</b> y <b>el 🌊 fundido con dos canciones</b> a la vez.
+No toca Prometeo ni tu teléfono. Abre esta página en <b>Google Chrome de la PC</b>, conectada al mismo Wi-Fi que el TV.</div>
+
+<div class="paso"><label>1 · ID de la app de prueba (8 letras/números, de la Cast Console)</label>
+<input id="id" maxlength="8" placeholder="XXXXXXXX"> <button id="usar" class="sec">Usar este ID</button>
+<div id="estado">Cargando Cast…</div></div>
+
+<div class="paso"><label>2 · Conectar al TV</label>
+<button id="conectar" disabled>📺 Elegir TV y conectar</button> <button id="salir" class="sec" disabled>Desconectar</button></div>
+
+<div class="paso"><label>3 · Pruebas (una a la vez; mira el TV y escucha)</label>
+<button class="p" data-p="1" disabled>1 · Logo GIF (25 s)</button>
+<button class="p" data-p="2" disabled>2 · Fundido (45 s)</button>
+<button class="p" data-p="3" disabled>3 · Todo junto (45 s)</button>
+<button id="parar" class="sec" disabled>⏹ Parar</button></div>
+
+<div class="paso"><label>Resultados (mándale a Claude una captura de esto)</label><div id="log"></div></div>
+
+<script>
+var NS='urn:x-cast:com.prometeo.prueba', ses=null, API=false;
+function $(i){ return document.getElementById(i); }
+function log(t){ $('log').textContent += t+'\n'; }
+function idOk(v){ return /^[0-9A-F]{8}$/i.test(v||''); }
+var q=new URLSearchParams(location.search).get('id'); if(q) $('id').value=q;
+function listo(){ API=true; preparar(); }
+function preparar(){
+  var id=($('id').value||'').trim().toUpperCase();
+  if(!API){ return; }
+  if(!idOk(id)){ $('estado').innerHTML='Escribe el ID de 8 letras/números y toca «Usar este ID».'; return; }
+  try{
+    cast.framework.CastContext.getInstance().setOptions({receiverApplicationId:id, autoJoinPolicy:chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED});
+  }catch(e){ $('estado').innerHTML='<span class="mal">❌ '+e.message+'</span>'; return; }
+  $('estado').innerHTML='<span class="ok">✓ Listo con el ID '+id+'</span>'; $('conectar').disabled=false;
+  try{ history.replaceState(null,'','?id='+id); }catch(e){}
+}
+$('usar').onclick=preparar;
+function activar(on){ document.querySelectorAll('.p').forEach(function(b){ b.disabled=!on; }); $('parar').disabled=!on; $('salir').disabled=!on; }
+$('conectar').onclick=function(){
+  cast.framework.CastContext.getInstance().requestSession().then(function(){
+    ses=cast.framework.CastContext.getInstance().getCurrentSession();
+    log('✓ Conectado a «'+ses.getCastDevice().friendlyName+'»');
+    ses.addMessageListener(NS,function(ns,msg){ var d=msg; try{ d=JSON.parse(msg); }catch(e){} if(d.log) log(d.log); if(d.fin) log('— fin de la prueba —'); });
+    ses.sendMessage(NS,{hola:1}); activar(true);
+  },function(e){ log('❌ No se conectó: '+e); });
+};
+$('salir').onclick=function(){ try{ cast.framework.CastContext.getInstance().endCurrentSession(true); }catch(e){} activar(false); log('Desconectado'); };
+document.querySelectorAll('.p').forEach(function(b){ b.onclick=function(){ if(!ses) return; log('▶ Prueba '+b.dataset.p+'…'); ses.sendMessage(NS,{prueba:+b.dataset.p}); }; });
+$('parar').onclick=function(){ if(ses) ses.sendMessage(NS,{parar:1}); };
+</script>
+</body>
+</html>
