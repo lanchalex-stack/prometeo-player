@@ -37,8 +37,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#041214;color:#fff;f
 <div id="portada"><img id="logo" src="logo_liviano.gif" alt=""></div>
 <div id="datos"><div id="titulo">Prueba del TV</div><div id="artista">Esperando a la PC…</div><div id="aviso">🌊 Canción B</div><div id="res"></div></div>
 <div id="barra"><div id="pista"><div id="lleno"></div></div><div id="tiempos"><span id="t1">0:00</span><span id="t2">0:00</span></div></div>
-<audio id="a" src="cancion_a2.mp3" preload="auto"></audio>
-<audio id="b" src="cancion_b2.mp3" preload="auto"></audio>
+<audio id="a" src="cancion_a2.mp3" preload="none"></audio>
+<audio id="b" src="cancion_b2.mp3" preload="none"></audio>
 <script>
 var NS='urn:x-cast:com.prometeo.prueba', ctx=null;
 function $(i){ return document.getElementById(i); }
@@ -69,7 +69,7 @@ var sonando=null;
 setInterval(function(){ var e=sonando; if(!e||!isFinite(e.duration)) return; $('lleno').style.transform='scaleX('+(e.currentTime/e.duration)+')'; $('t1').textContent=mmss(e.currentTime); $('t2').textContent=mmss(e.duration); }, 250);
 function rampa(el,desde,hasta,ms){ return new Promise(function(ok){ var t0=performance.now(); (function paso(){ var k=Math.min(1,(performance.now()-t0)/ms); el.volume=Math.max(0,Math.min(1,desde+(hasta-desde)*k)); if(k<1) setTimeout(paso,50); else ok(); })(); }); }
 function esperar(ms){ return new Promise(function(ok){ setTimeout(ok,ms); }); }
-function parar(){ ['a','b'].forEach(function(i){ var e=$(i); e.pause(); e.currentTime=0; e.volume=1; }); sonando=null; $('aviso').classList.remove('si'); }
+function parar(){ ['a','b'].forEach(function(i){ var e=$(i); e.pause(); try{ e.currentTime=0; }catch(x){} e.volume=1; }); sonando=null; $('aviso').classList.remove('si'); try{ if(gA){ gA.gain.cancelScheduledValues(0); gA.gain.value=1; gB.gain.cancelScheduledValues(0); gB.gain.value=1; } }catch(x){} }
 
 /* ---- prueba 1: logos GIF ---- */
 async function pruebaGif(){
@@ -100,6 +100,48 @@ async function pruebaFundido(conGif){
   avisar({fin:1});
 }
 
+
+/* ---- prueba 4: solo la canción A (¿se oye sola?) ---- */
+async function pruebaSoloA(){
+  parar(); cortes=0; $('res').textContent=''; $('titulo').textContent='4 · Solo la canción A'; $('logo').src='logo_liviano.gif';
+  try{ if(mez) mez.resume(); }catch(e){} var A=$('a'); sonando=A; A.volume=1; $('artista').textContent='Debe sonar la FLAUTA con un «ding» cada segundo…';
+  try{ await A.play(); }catch(e){ linea('❌ El TV no dejó sonar la A ('+e.name+')'); avisar({fin:1}); return; }
+  await esperar(12000); linea('La A sonó 12 s (reloj en '+mmss(A.currentTime)+'). ¿Se oyó la flauta?'); A.pause(); avisar({fin:1});
+}
+/* ---- prueba 5: fundido con UN solo mezclador (Web Audio) ---- */
+var mez=null, gA=null, gB=null;
+function mezclador(){
+  if(mez) return true;
+  try{
+    var C=window.AudioContext||window.webkitAudioContext; mez=new C();
+    var sA=mez.createMediaElementSource($('a')), sB=mez.createMediaElementSource($('b'));
+    gA=mez.createGain(); gB=mez.createGain(); sA.connect(gA).connect(mez.destination); sB.connect(gB).connect(mez.destination);
+    return true;
+  }catch(e){ linea('❌ El TV no tiene mezclador Web Audio ('+e.message+')'); mez=null; return false; }
+}
+async function pruebaMezclador(){
+  parar(); cortes=0; $('res').textContent=''; $('titulo').textContent='5 · Fundido con mezclador'; $('logo').src='logo_pesado.gif?'+Date.now();
+  if(!mezclador()){ avisar({fin:1}); return; }
+  try{ await mez.resume(); }catch(e){}
+  var A=$('a'), B=$('b'), FUNDE=6, t;
+  A.volume=1; B.volume=1; gA.gain.value=1; gB.gain.value=0; B.load();   /* B se prepara antes, en silencio */
+  $('artista').textContent='Suena la FLAUTA (A)…'; sonando=A;
+  try{ await A.play(); }catch(e){ linea('❌ El TV no dejó sonar la A ('+e.name+')'); avisar({fin:1}); return; }
+  linea('Mezclador: '+mez.state+' · '+mez.sampleRate+' Hz');
+  await esperar(Math.max(0,(A.duration-FUNDE-14)*1000));
+  var antes=await medir(6); linea('Antes del fundido: '+antes.prom+' fps');
+  $('artista').textContent='🌊 Fundido de '+FUNDE+' s (flauta → piano)…'; $('aviso').classList.add('si');
+  B.currentTime=0; try{ await B.play(); }catch(e){ linea('❌ El TV no dejó sonar la B a la vez ('+e.name+')'); avisar({fin:1}); return; }
+  t=mez.currentTime; gA.gain.setValueAtTime(1,t); gA.gain.linearRampToValueAtTime(0,t+FUNDE); gB.gain.setValueAtTime(0,t); gB.gain.linearRampToValueAtTime(1,t+FUNDE);
+  var dur=await medir(FUNDE); var bAlTerminar=B.currentTime; A.pause(); sonando=B;
+  $('aviso').classList.remove('si'); $('titulo').textContent='Canción B (piano)'; $('artista').textContent='Suena el PIANO (B)';
+  linea('Durante el fundido: '+dur.prom+' fps (mín '+dur.min+')');
+  var desp=await medir(5); linea('Después: '+desp.prom+' fps');
+  linea(cortes? '⚠️ Avisos de «pegada»: '+cortes : '✅ Sin avisos de «pegada»');
+  linea('Barra de B al terminar el fundido: '+mmss(Math.round(bAlTerminar))+' (debe ser ~0:06)');
+  avisar({fin:1});
+}
+
 if(window.cast && cast.framework){
   ctx=cast.framework.CastReceiverContext.getInstance();
   ctx.addCustomMessageListener(NS, function(e){
@@ -108,6 +150,8 @@ if(window.cast && cast.framework){
     if(d.prueba===1) pruebaGif();
     if(d.prueba===2) pruebaFundido(false);
     if(d.prueba===3) pruebaFundido(true);
+    if(d.prueba===4) pruebaSoloA();
+    if(d.prueba===5) pruebaMezclador();
     if(d.parar){ parar(); $('artista').textContent='Detenido'; }
   });
   var op=new cast.framework.CastReceiverOptions();
