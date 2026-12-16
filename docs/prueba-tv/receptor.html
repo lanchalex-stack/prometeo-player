@@ -69,7 +69,7 @@ var sonando=null;
 setInterval(function(){ var e=sonando; if(!e||!isFinite(e.duration)) return; $('lleno').style.transform='scaleX('+(e.currentTime/e.duration)+')'; $('t1').textContent=mmss(e.currentTime); $('t2').textContent=mmss(e.duration); }, 250);
 function rampa(el,desde,hasta,ms){ return new Promise(function(ok){ var t0=performance.now(); (function paso(){ var k=Math.min(1,(performance.now()-t0)/ms); el.volume=Math.max(0,Math.min(1,desde+(hasta-desde)*k)); if(k<1) setTimeout(paso,50); else ok(); })(); }); }
 function esperar(ms){ return new Promise(function(ok){ setTimeout(ok,ms); }); }
-function parar(){ ['a','b'].forEach(function(i){ var e=$(i); e.pause(); try{ e.currentTime=0; }catch(x){} e.volume=1; }); sonando=null; $('aviso').classList.remove('si'); try{ if(gA){ gA.gain.cancelScheduledValues(0); gA.gain.value=1; gB.gain.cancelScheduledValues(0); gB.gain.value=1; } }catch(x){} }
+function parar(){ if($('a').getAttribute('src')!=='cancion_a2.mp3') $('a').src='cancion_a2.mp3'; ['a','b'].forEach(function(i){ var e=$(i); e.pause(); try{ e.currentTime=0; }catch(x){} e.volume=1; }); sonando=null; $('aviso').classList.remove('si'); try{ if(gA){ gA.gain.cancelScheduledValues(0); gA.gain.value=1; gB.gain.cancelScheduledValues(0); gB.gain.value=1; } }catch(x){} }
 
 /* ---- prueba 1: logos GIF ---- */
 async function pruebaGif(){
@@ -142,6 +142,30 @@ async function pruebaMezclador(){
   avisar({fin:1});
 }
 
+/* ---- prueba 6: fundido EN SERIE con UN solo reproductor (A baja → B sube) ---- */
+async function pruebaSerie(){
+  parar(); cortes=0; $('res').textContent=''; $('titulo').textContent='6 · Fundido en serie'; $('logo').src='logo_pesado.gif?'+Date.now();
+  var R=$('a'), BAJA=3, SUBE=3; R.src='cancion_a2.mp3'; R.volume=1; sonando=R;
+  $('artista').textContent='Suena la FLAUTA (A)…';
+  try{ await R.play(); }catch(e){ linea('❌ El TV no dejó sonar la A ('+e.name+')'); avisar({fin:1}); return; }
+  await esperar(1500); try{ R.currentTime=Math.max(0,R.duration-14); }catch(e){}   /* salta cerca del final para no esperar */
+  await esperar(1000*Math.max(0,R.duration-R.currentTime-BAJA-0.3));
+  var antes=await medir(1); linea('Antes: '+antes.prom+' fps');
+  $('artista').textContent='🌊 La flauta baja…'; $('aviso').classList.add('si');
+  var m=medir(BAJA+SUBE+1);
+  await rampa(R,1,0,BAJA*1000);
+  var t0=performance.now(); R.pause(); R.volume=0; R.src='cancion_b2.mp3';
+  try{ await R.play(); }catch(e){ linea('❌ El TV no dejó sonar la B ('+e.name+')'); avisar({fin:1}); return; }
+  await new Promise(function(ok){ if(R.currentTime>0) return ok(); var h=function(){ R.removeEventListener('timeupdate',h); ok(); }; R.addEventListener('timeupdate',h); setTimeout(ok,4000); });
+  var hueco=Math.round(performance.now()-t0);
+  $('titulo').textContent='Canción B (piano)'; $('artista').textContent='…y el PIANO sube'; $('aviso').classList.remove('si');
+  await rampa(R,0,1,SUBE*1000); var dur=await m;
+  linea('Hueco entre la A y la B: '+hueco+' ms (ideal < 500)');
+  linea('Durante el cambio: '+dur.prom+' fps (mín '+dur.min+')');
+  await esperar(4000); linea(cortes? '⚠️ Avisos de «pegada»: '+cortes : '✅ Sin avisos de «pegada»');
+  linea('¿Se oyeron la flauta bajando y el piano subiendo?'); avisar({fin:1});
+}
+
 if(window.cast && cast.framework){
   ctx=cast.framework.CastReceiverContext.getInstance();
   ctx.addCustomMessageListener(NS, function(e){
@@ -152,6 +176,7 @@ if(window.cast && cast.framework){
     if(d.prueba===3) pruebaFundido(true);
     if(d.prueba===4) pruebaSoloA();
     if(d.prueba===5) pruebaMezclador();
+    if(d.prueba===6) pruebaSerie();
     if(d.parar){ parar(); $('artista').textContent='Detenido'; }
   });
   var op=new cast.framework.CastReceiverOptions();
