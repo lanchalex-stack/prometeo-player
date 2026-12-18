@@ -16,6 +16,18 @@
 
 ---
 
+## ✨ Novedades de la V51
+
+- 🖼️ **Tres vistas en «Ahora»:** 🖼️ Portada (con el visualizador), ılı Visualizador a todo el ancho o 📝 Letra. Prometeo recuerda la última que usaste.
+- 🖼️ **Portadas y logos que se mueven:** si la canción trae una portada GIF, se mueve en «Ahora» y en el TV. El logo GIF de la emisora que suena también se mueve, en el teléfono y en el TV. Un logo de más de 2 MB se guarda quieto y Prometeo te avisa.
+- ≡ **Ordena tus canciones con el dedo:** en «Ahora» y en tus playlists, toca «✎ Ordenar» y arrastra. Con el ⋮ la pones a sonar después de esta, al principio o al final. En las playlists también tienes «↕ Ordenar por» nombre, artista o recién agregadas. Todo con DESHACER.
+- 📻 **La canción de la radio en el TV:** al transmitir, debajo del nombre de la emisora sale «♪ Artista – Canción» si la emisora lo manda. También sale en la notificación y en «Ahora».
+- 📺 **Logo del canal completo en el TV:** sin recortes y sin borde.
+- ✨ **Nombres limpios:** «Artista_-_Canción_(mp3.pm)» se ve como «Canción» y debajo el artista. Se apaga en 🎨 Skins, y el nombre original sigue en Detalles. El archivo no se toca.
+- 📝 **Letras más fáciles:** si una canción no tiene letra, Prometeo te muestra claro cómo elegir tu archivo .lrc o .txt. El ajuste ⏱ del tiempo de la letra ahora es un botoncito que no la tapa.
+- 🐞 **Nunca en blanco:** al volver a Prometeo después de usar otras apps ves el color de tu skin con el logo, no una pantalla blanca.
+- ◁ **Atrás ya no cierra Prometeo:** desde «Ahora» lo manda a segundo plano y la música sigue. Para cerrarlo, deslízalo en Recientes.
+
 ## ✨ Novedades de la V50
 
 - 📺 **Prometeo en tu TV con su propia pantalla:** al transmitir, el TV muestra la marca 🔥 Prometeo Player, la portada, el fondo con los colores de la canción, la barra cian y «Siguiente». Funciona con cualquier TV con Chromecast de tu casa.

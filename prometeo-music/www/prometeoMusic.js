@@ -117,6 +117,10 @@ module.exports = {
     srvDelete: function (id) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'srvDelete', [id]); }); },
     diagRadio: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'diagRadio', []); }); },
     diagLog: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'diagLog', []); }); },
+    /** V51a-2 🐞: color de fondo del skin para la parte nativa (nunca blanco al volver) */
+    /** V51b-2: mandar Prometeo atrás sin cerrarlo (botón Atrás en «Ahora») */
+    toBack: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'toBack', []); }); },
+    setBg: function (c) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'setBg', [String(c || '')]); }); },
     diagNote: function (t) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'diagNote', [String(t || '')]); }); },
     srvHas: function (id) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'srvHas', [id]); }); },
     /** dirección local que reenvía a TU servidor: endpoint = 'getAlbumList2?type=newest' */

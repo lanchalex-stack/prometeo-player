@@ -451,8 +451,9 @@ final class CastServer {
         String ip = localIp();
         if (b == null || b.length < 16 || b.length > 3 * 1024 * 1024 || ip == null || ss == null) return null;
         boolean png = (b[0] & 0xff) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G';
-        artBytes = b; artMime = png ? "image/png" : "image/jpeg"; artN++;
-        return base(ip) + "/i/" + artN + (png ? ".png" : ".jpg");
+        boolean gif = b[0] == 'G' && b[1] == 'I' && b[2] == 'F';   /* V51b: portada o logo GIF que se mueve */
+        artBytes = b; artMime = png ? "image/png" : gif ? "image/gif" : "image/jpeg"; artN++;
+        return base(ip) + "/i/" + artN + (png ? ".png" : gif ? ".gif" : ".jpg");
     }
     private void sendArt(boolean head, OutputStream out) throws Exception {
         byte[] b = artBytes;

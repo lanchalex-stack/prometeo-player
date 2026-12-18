@@ -115,6 +115,7 @@
         <source-file src="src/android/AudioFx.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/LiveHls.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/Net.java" target-dir="src/com/prometeo/music" />
+        <source-file src="src/android/IcyReader.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/Library.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/LocalVideoActivity.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/Videos.java" target-dir="src/com/prometeo/music" />
@@ -202,6 +203,7 @@
         <source-file src="src/android/lame/mpg/MPGLib.java" target-dir="src/com/prometeo/lame/mpg" />
         <source-file src="src/android/lame/mpg/TabInit.java" target-dir="src/com/prometeo/lame/mpg" />
         <resource-file src="src/android/res/automotive_app_desc.xml" target="res/xml/automotive_app_desc.xml" />
+        <resource-file src="src/android/res/pm_vuelta_logo.png" target="res/drawable-nodpi/pm_vuelta_logo.png" />   <!-- V51a-2: logo mientras se redibuja al volver -->
         <!-- v47: widgets -->
         <resource-file src="src/android/res/widget/pw_bg_clear.xml" target="res/drawable/pw_bg_clear.xml" />
         <resource-file src="src/android/res/widget/pw_bg_dark.xml" target="res/drawable/pw_bg_dark.xml" />

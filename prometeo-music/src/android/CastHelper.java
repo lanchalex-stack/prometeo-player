@@ -364,6 +364,20 @@ final class CastHelper {
         @Override public void onProgressUpdated(long pos, long dur) { emitStatus(pos, dur); }
     };
 
+    /* V51b 🖼️: un GIF va al TV tal cual (y se mueve) solo con la pantalla de Prometeo y si pesa ≤ 2 MB.
+       Con el modo sencillo / reproductor de Google, o si pesa más, va el primer cuadro como foto (JPEG). */
+    byte[] gifSiConviene(byte[] b) {
+        try {
+            if (b == null || b.length < 6 || b[0] != 'G' || b[1] != 'I' || b[2] != 'F') return b;
+            if (b.length <= 2000000 && CastOptionsProvider.RECEPTOR_PROPIO.equals(receptorActual)) return b;   /* V51b-2: 2 MB como el teléfono */
+            android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(b, 0, b.length);
+            if (bm == null) return b;
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, bo); bm.recycle();
+            return bo.toByteArray();
+        } catch (Throwable e) { return b; }
+    }
+
     /* V51: mensajito al receptor propio (idioma, «Siguiente»). A los otros receptores no se les manda nada. */
     void message(JSONObject o) {
         if (o == null || cc == null) return;
@@ -416,6 +430,7 @@ final class CastHelper {
         rxSession = null;
         detachClient();
         if (server != null) { server.stop(); server = null; }
+        stopIcy();
         keepAwake(false);
     }
 
@@ -459,6 +474,7 @@ final class CastHelper {
         kind = o.optString("kind", "radio");
         wantReq = o.optInt("req", 0);
         final int myGen = ++gen;
+        stopIcy();   /* V51: lo que se leía de la emisora anterior ya no sirve */
         String url = o.optString("url", "");
         String mime = o.optString("mime", "");
         boolean video = "video".equals(kind);
@@ -483,11 +499,11 @@ final class CastHelper {
                 if (!art.isEmpty() && server != null) {
                     int c = art.indexOf(',');
                     if (art.startsWith("data:") && c > 0) art = art.substring(c + 1);
-                    String u = server.urlForArt(android.util.Base64.decode(art, android.util.Base64.DEFAULT));
+                    String u = server.urlForArt(gifSiConviene(android.util.Base64.decode(art, android.util.Base64.DEFAULT)));
                     if (u != null) o.put("image", u);
                 } else if (art.isEmpty() && o.optBoolean("artFile", false) && "music".equals(kind) && server != null) {
                     /* v51-7: con la app en segundo plano la portada la saca Android del archivo (SD/USB o teléfono) */
-                    byte[] pic = portadaDelArchivo(o.optString("uri", ""), o.optLong("mid", -1));
+                    byte[] pic = gifSiConviene(portadaDelArchivo(o.optString("uri", ""), o.optLong("mid", -1)));
                     String u = pic == null ? null : server.urlForArt(pic);
                     if (u != null) o.put("image", u);
                 } else if (logo.matches("(?i)^https?://\\S{4,}$")) {
@@ -571,9 +587,34 @@ final class CastHelper {
                 info(k, fi, mode, src, why);
                 if (u == null) { loadError(k, 0); return; }
                 send(o, u, mime);
+                if ("radio".equals(k) && fi != null && "0".equals(fi[1]) && o.optBoolean("icy", false)) startIcy(fi[0], o.optInt("req", 0), myGen);
             } });
         } }, "prometeo-cast-probe").start();
         return null;
+    }
+
+    /* ---------------- V51 · 📻 la canción que suena (ICY) mientras el TV toca la radio ---------------- */
+    private IcyReader icy = null;
+
+    private void stopIcy() { IcyReader r = icy; icy = null; if (r != null) r.stop(); }
+
+    private void startIcy(final String url, final int req, final int myGen) {
+        stopIcy();
+        icy = new IcyReader(url, new IcyReader.Out() {
+            public void title(final String t, final String name) { h.post(new Runnable() { public void run() {
+                if (myGen != gen) return;
+                JSONObject e = new JSONObject();
+                try { e.put("type", "castSong"); e.put("t", t); e.put("n", name == null ? "" : name); e.put("req", req); } catch (Exception ignored) { }
+                emit(e);
+            } }); }
+            public void done(final String why) { h.post(new Runnable() { public void run() {
+                if (myGen != gen) return;
+                icy = null;
+                JSONObject e = new JSONObject();
+                try { e.put("type", "castSongEnd"); e.put("why", why); e.put("req", req); } catch (Exception ignored) { }
+                emit(e);
+            } }); }
+        });
     }
 
     private int gen = 0;
@@ -674,9 +715,9 @@ final class CastHelper {
         try {
             switch (c) {
                 case "play": rmc.play(); break;
-                case "pause": rmc.pause(); break;
+                case "pause": rmc.pause(); stopIcy(); break;
                 case "toggle": if (rmc.isPlaying()) rmc.pause(); else rmc.play(); break;
-                case "stop": rmc.stop(); keepAwake(false); if (server != null) { server.stopLive(); server.closeClients(); } break;
+                case "stop": rmc.stop(); stopIcy(); keepAwake(false); if (server != null) { server.stopLive(); server.closeClients(); } break;
                 case "seek": rmc.seek(new MediaSeekOptions.Builder().setPosition(Math.max(0, ms)).build()); break;
                 /* v44: control del video en el TV */
                 case "volume": { CastSession s = cc == null ? null : cc.getSessionManager().getCurrentCastSession(); if (s != null) s.setVolume(Math.max(0, Math.min(100, ms)) / 100.0); break; }

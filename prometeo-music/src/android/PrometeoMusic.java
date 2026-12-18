@@ -184,6 +184,8 @@ public class PrometeoMusic extends CordovaPlugin {
         registerNetworkWatch();
         registerVolumeWatch();
         registerTrimWatch();
+        try { final String bg0 = cordova.getActivity().getSharedPreferences("prometeo_ui", 0).getString("bg", "#0a0a0a");
+              cordova.getActivity().runOnUiThread(new Runnable() { public void run() { applyBg(bg0); } }); } catch (Exception ignored) { }
         /* Botones de la notificación de música (Android 12 o menos): igual que los del volante */
         RadioService.controls = new RadioService.Controls() {
             public void on(String what) { sendControl(what, -1); }
@@ -452,6 +454,18 @@ public class PrometeoMusic extends CordovaPlugin {
         if ("castNote".equals(action)) {   /* v49-2 (#24): 📡 la notificación dice lo que está en el TV */
             final JSONObject o = args.optJSONObject(0);
             cordova.getActivity().runOnUiThread(new Runnable() { public void run() { try { castNote(o); } catch (Exception e) { RadioService.rnote(cordova.getContext(), "📡 error en la notificación del TV: " + e); } } });
+            cb.success(); return true;
+        }
+        if ("toBack".equals(action)) {   /* V51b-2: Atrás en «Ahora» → Prometeo atrás (como Inicio); lo que suena sigue */
+            cordova.getActivity().runOnUiThread(new Runnable() { public void run() {
+                try { boolean ok = cordova.getActivity().moveTaskToBack(true); if (ok) cb.success(); else cb.error("no"); } catch (Exception e) { cb.error("no"); }
+            } });
+            return true;
+        }
+        if ("setBg".equals(action)) {   /* V51a-2 🐞: color de fondo del skin (nunca blanco mientras se redibuja) */
+            final String col = args.optString(0, "");
+            try { cordova.getActivity().getSharedPreferences("prometeo_ui", 0).edit().putString("bg", col).apply(); } catch (Exception ignored) { }
+            cordova.getActivity().runOnUiThread(new Runnable() { public void run() { applyBg(col); } });
             cb.success(); return true;
         }
         if ("diagNote".equals(action)) { RadioService.note(cordova.getContext(), args.optString(0, "")); cb.success(); return true; }
@@ -1813,15 +1827,24 @@ public class PrometeoMusic extends CordovaPlugin {
     private int resumeSeq = 0;
     private void registerTrimWatch() {
         trimCb = new android.content.ComponentCallbacks2() {
-            @Override public void onTrimMemory(int level) { if (!appVisible && level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) trimmedInBg = true; }
+            @Override public void onTrimMemory(int level) {
+                if (appVisible) return;
+                if (level > maxTrim) maxTrim = level;
+                if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) { trimmedInBg = true; showCover(); }   /* V51a-2: ya con el logo, también en Recientes */
+            }
             @Override public void onConfigurationChanged(android.content.res.Configuration c) { }
-            @Override public void onLowMemory() { if (!appVisible) trimmedInBg = true; }
+            @Override public void onLowMemory() { if (!appVisible) { trimmedInBg = true; maxTrim = 80; showCover(); } }
         };
         try { cordova.getActivity().getApplication().registerComponentCallbacks(trimCb); } catch (Exception ignored) { }
     }
     private void checkScreenOnResume() {
         final int seq = ++resumeSeq;
-        trimmedInBg = false;
+        final boolean hadCover = coverOn, trimmed = trimmedInBg; final int lvl = maxTrim;
+        trimmedInBg = false; maxTrim = 0;
+        backStart = android.os.SystemClock.uptimeMillis();
+        /* V51a-2 🩺 #33: la página anota la vuelta (cuánto tiempo atrás y qué sonaba los pone ella) */
+        jsBack("__pmBack&&__pmBack(" + lvl + "," + (hadCover || trimmed) + ")");
+        if (hadCover) watchFirstFrame(seq, 0);
         mainHandler.postDelayed(new Runnable() { public void run() {
             if (seq != resumeSeq || !appVisible) return;
             final View v = webView == null ? null : webView.getView();
@@ -1843,6 +1866,79 @@ public class PrometeoMusic extends CordovaPlugin {
                 reloadPage(w);
             } }, 8000);
         } }, 700);
+    }
+
+    /* ================= V51a-2 · 🐞 NUNCA BLANCO AL VOLVER =================
+       La WebView y la ventana usan el color de fondo del skin (si Android le quita la memoria de dibujo, se ve ese color, no blanco).
+       Si Android avisó que le faltaba memoria mientras Prometeo estaba atrás, encima va una tapa con el logo (también en Recientes),
+       y se quita con un fundido apenas la página vuelve a dibujar dos cuadros seguidos. */
+    private volatile int maxTrim = 0;
+    private volatile boolean coverOn = false;
+    private android.widget.FrameLayout cover;
+    private int bgColor = 0xFF0A0A0A;
+    private long backStart = 0;
+    private void applyBg(String col) {
+        try { bgColor = android.graphics.Color.parseColor(col == null || col.isEmpty() ? "#0a0a0a" : col.trim()); } catch (Exception e) { bgColor = 0xFF0A0A0A; }
+        try { View v = webView == null ? null : webView.getView(); if (v != null) v.setBackgroundColor(bgColor); } catch (Exception ignored) { }
+        try { cordova.getActivity().getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(bgColor)); } catch (Exception ignored) { }
+        try { if (cover != null) cover.setBackgroundColor(bgColor); } catch (Exception ignored) { }
+    }
+    private void showCover() {
+        cordova.getActivity().runOnUiThread(new Runnable() { public void run() {
+            try {
+                View v = webView == null ? null : webView.getView();
+                if (v == null || !(v.getParent() instanceof android.view.ViewGroup)) return;
+                android.view.ViewGroup parent = (android.view.ViewGroup) v.getParent();
+                if (cover == null) {
+                    android.app.Activity a = cordova.getActivity();
+                    cover = new android.widget.FrameLayout(a);
+                    cover.setClickable(true);
+                    android.widget.ImageView logo = new android.widget.ImageView(a);
+                    int id = a.getResources().getIdentifier("pm_vuelta_logo", "drawable", a.getPackageName());
+                    if (id != 0) logo.setImageResource(id);
+                    int px = (int) (112 * a.getResources().getDisplayMetrics().density);
+                    cover.addView(logo, new android.widget.FrameLayout.LayoutParams(px, px, android.view.Gravity.CENTER));
+                }
+                cover.setBackgroundColor(bgColor);
+                cover.animate().cancel(); cover.setAlpha(1f);
+                if (cover.getParent() == null) parent.addView(cover, new android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+                cover.bringToFront(); cover.setVisibility(View.VISIBLE);
+                coverOn = true;
+            } catch (Exception ignored) { }
+        } });
+    }
+    private void hideCover(final long ms) {
+        cordova.getActivity().runOnUiThread(new Runnable() { public void run() {
+            if (cover == null || !coverOn) { coverOn = false; return; }
+            coverOn = false;
+            try { cover.animate().alpha(0f).setDuration(ms).withEndAction(new Runnable() { public void run() { if (!coverOn) cover.setVisibility(View.GONE); } }).start(); }
+            catch (Exception e) { try { cover.setVisibility(View.GONE); } catch (Exception ignored) { } }
+        } });
+    }
+    private void jsBack(final String js) {
+        try { final View v = webView == null ? null : webView.getView();
+              if (v instanceof WebView) cordova.getActivity().runOnUiThread(new Runnable() { public void run() { try { ((WebView) v).evaluateJavascript("(function(){try{" + js + "}catch(e){}})()", null); } catch (Exception ignored) { } } }); }
+        catch (Exception ignored) { }
+    }
+    /* cada 120 ms: ¿la página ya dibujó dos cuadros seguidos? → quitar la tapa con fundido. Tope 6 s (si no, la tapa se va igual
+       y sigue el arreglo de siempre: redibujar y, si no suena nada, recargar) */
+    private void watchFirstFrame(final int seq, final int n) {
+        if (seq != resumeSeq || !appVisible) return;
+        final View v = webView == null ? null : webView.getView();
+        if (!(v instanceof WebView) || n >= 50) { hideCover(200); return; }
+        final WebView w = (WebView) v;
+        try {
+            if (n == 0) w.evaluateJavascript("window.__pmFrameStart&&__pmFrameStart()", null);
+            w.evaluateJavascript("(function(){try{return window.__pmFrameOk?1:0}catch(e){return 0}})()",
+                new android.webkit.ValueCallback<String>() { public void onReceiveValue(String r) {
+                    if (seq != resumeSeq) return;
+                    if (r != null && r.replace("\"", "").trim().equals("1")) {
+                        long ms = android.os.SystemClock.uptimeMillis() - backStart;
+                        hideCover(250);
+                        jsBack("__pmBackDrawn&&__pmBackDrawn(" + ms + ")");
+                    } else mainHandler.postDelayed(new Runnable() { public void run() { watchFirstFrame(seq, n + 1); } }, 120);
+                } });
+        } catch (Exception e) { hideCover(200); }
     }
 
     private void repaint(View v) {

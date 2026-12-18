@@ -42,7 +42,27 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .cover-img{display:none;width:156px;height:156px;flex:none;border-radius:14px;object-fit:cover;box-shadow:0 8px 22px rgba(0,0,0,.55);align-self:center}
 .visual-box.has-cover{display:flex;align-items:stretch;gap:14px;padding:16px}
 .visual-box.has-cover .cover-img{display:block;order:-1;animation:fade .35s}
+#viz.viz-in{animation:fade .5s}
 .visual-box.has-cover #viz{flex:1;min-width:0;width:auto}
+/* V51b 🖼️ tres vistas: «Visualizador» = solo el visualizador a todo el ancho; «Portada» + Off = solo la portada (centrada) */
+.visual-box.viz-only .cover-img{display:none!important}
+.visual-box.viz-only.has-cover{display:block;padding:0}
+.visual-box.viz-only.has-cover #viz{width:100%}
+.visual-box.has-cover.viz-off #viz{display:none}
+.visual-box.has-cover.viz-off{justify-content:center}
+#modes.no-off button[data-mode="off"]{display:none}
+/* V51b: portada GIF que se mueve → etiqueta ▶ GIF sobre la portada */
+/* V51b-2 (opción C): la etiqueta va DEBAJO de la portada, sin tapar la imagen */
+.cov-gif{display:none;position:absolute;z-index:3;top:174px;left:16px;width:156px;text-align:center;color:var(--acc);font-size:10px;line-height:14px;font-weight:900;letter-spacing:.05em;pointer-events:none}
+.visual-box.has-cover.gif-on:not(.viz-only):not(.lyr-on) .cov-gif{display:block}
+.visual-box.has-cover.gif-on.viz-off .cov-gif{left:calc(50% - 78px)}
+body.radio-on .cov-gif{display:none!important}
+@media (max-width:360px){ .cov-gif{top:157px;left:12px;width:120px} .visual-box.has-cover.gif-on.viz-off .cov-gif{left:calc(50% - 60px)} }
+.now-view button{white-space:nowrap}
+@media (max-width:380px){ #nowView{gap:4px;margin-left:10px;margin-right:10px} #nowView button{padding:7px 9px;font-size:11.5px;gap:4px} #nowView .viz-ic{width:13px;height:13px} }
+/* V51b: aviso con imagen (GIF pesado → quieto) */
+.toast.toast-img{display:flex;align-items:center;gap:10px;text-align:left;padding:7px 14px 7px 7px;width:max-content;max-width:min(88vw,340px);box-sizing:border-box}
+.toast.toast-img img{width:36px;height:36px;border-radius:10px;object-fit:cover;flex:none}
 @media (max-width:360px){ .cover-img{width:120px;height:120px} .visual-box.has-cover{gap:10px;padding:12px} }
 .seg{display:flex;gap:6px;background:var(--card2);border:1px solid var(--line2);border-radius:22px;padding:4px;margin:12px 16px 0}
 .seg button{flex:1;background:transparent;border:none;color:var(--soft);padding:10px;border-radius:18px;font-size:13px;font-weight:800}
@@ -179,21 +199,30 @@ body.radio-on #nowView, body.radio-on #btnKara{display:none}
 .lyr-list.plain .lyr-ln{font-size:15px;color:var(--txt)}
 .lyr-foot{display:flex;align-items:center;justify-content:center;gap:8px;padding:4px 0 8px}
 /* V51 · ⏱ Tiempo de la letra (aprobado 11 dic, opción A: debajo de la letra, siempre a la vista) */
-.lyr-time{position:sticky;bottom:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0 6px;background:linear-gradient(to top,var(--bg2,#111) 70%,transparent)}
-.lyr-time .row{display:flex;align-items:center;justify-content:center;gap:12px;background:var(--card,#1b1e22);border-radius:16px;padding:6px 10px}
-.lyr-time .row button{width:40px;height:40px;border-radius:50%;border:none;background:var(--bg3,#2a2e33);color:var(--txt);font-size:22px;font-weight:700}
-.lyr-time .lbl{min-width:110px;text-align:center;font-size:14px;color:var(--txt2);line-height:1.2}
-.lyr-time .lbl b{display:block;color:var(--acc);font-size:15px}
-.lyr-time .rst{background:none;border:1.5px solid var(--acc);color:var(--acc);border-radius:16px;padding:4px 12px;font-size:13px}
+/* V51a ⏱ (B): botoncito en la esquina; al tocarlo, una tira fina (− ⏱ +) que vuelve a ser botoncito a los 5 s. Colores del skin. */
+.lyr-time{position:sticky;bottom:0;height:0;overflow:visible;z-index:2}
+.lyr-time .lt-btn{position:absolute;right:8px;bottom:8px;min-width:30px;height:30px;border-radius:15px;border:1px solid var(--line2);background:var(--card);color:var(--soft);font-size:13px;font-weight:800;padding:0 7px;box-shadow:0 2px 8px rgba(0,0,0,.25);opacity:.92}
+.lyr-time .lt-btn.adj{color:var(--acc);border-color:var(--acc)}
+.lyr-time .lt-bar{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;height:36px;padding:0 4px;border-radius:18px;background:var(--card);border:1px solid var(--line2);box-shadow:0 2px 10px rgba(0,0,0,.25);opacity:.94;white-space:nowrap}
+.lyr-time .lt-bar button{width:30px;height:30px;border-radius:50%;border:none;background:var(--card2);color:var(--txt);font-size:18px;font-weight:700;padding:0;line-height:30px}
+.lyr-time .lt-bar b{color:var(--acc);font-size:13.5px;min-width:64px;text-align:center}
+.lyr-time .lt-bar .rst{width:auto;height:26px;border-radius:13px;background:none;border:1.5px solid var(--acc);color:var(--acc);padding:0 9px;font-size:12px;line-height:22px}
+.lyr-time.open .lt-btn,.lyr-time:not(.open) .lt-bar{display:none}
 .lyr-foot small{color:var(--mut);font-size:11px}
 .lyr-chg{background:var(--card2);border:1px solid var(--line2);border-radius:14px;padding:6px 12px;font-size:12.5px;font-weight:700;color:var(--soft)}
 .lyr-foot{flex-wrap:wrap}
-.lyr-none{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 4px}
-.lyr-none .lyr-ic{font-size:30px}
+.lyr-none{display:flex;flex-direction:column;align-items:center;gap:4px;padding:2px 4px}
+.lyr:has(.lyr-none){padding-top:8px!important;padding-bottom:4px!important}
+.lyr-none .lyr-tit{font-size:15px}
 .lyr-none small{color:var(--mut);font-size:12px;line-height:1.4}
 .lyr-ex{background:var(--card2);border-radius:12px;padding:8px 12px;font-size:12.5px;text-align:left;width:100%;max-width:320px}
 .lyr-ex .acc{color:var(--acc)}
-.lyr-pick{margin:4px 0 0!important}
+.lyr-pick{margin:6px 0 0;width:100%;max-width:320px;border:none;border-radius:22px;padding:11px 14px;background:var(--acc);color:var(--onacc);font-size:15px;font-weight:800}
+.lyr-none .lyr-how{max-width:320px}
+.lyr-none .lyr-how b{color:var(--txt2)}
+.lyr-none .lyr-ex{border-left:3px solid var(--acc);line-height:1.38;color:var(--soft);margin-top:4px;font-size:12px;padding:7px 11px}
+.lyr-none .lyr-ex b{color:var(--txt2)}
+.lyr-none .lyr-ex .acc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lyr-empty{color:var(--mut);padding-top:100px}
 .kb-ov{position:fixed;inset:0;z-index:45;background:var(--bg,#0a0a0a);display:flex;flex-direction:column;padding:calc(18px + var(--sat,0px)) 18px calc(18px + var(--sab,0px))}
 .kb-top{display:flex;gap:8px;justify-content:center}
@@ -529,6 +558,18 @@ html,body{overflow-x:clip;max-width:100%}
 .v-item.dragging{opacity:.6;border-color:var(--acc)}
 .v-item.drop-at{box-shadow:0 -3px 0 var(--acc)}
 .v-drag{width:26px;flex:none;text-align:center;color:var(--mut);font-size:20px;cursor:grab;padding:8px 0}
+/* V51b ≡ mover canciones (en «Ahora» y playlists, solo con «✎ Ordenar») */
+.q-ord-btn{padding:5px 11px;font-size:12px;margin-left:8px}
+.q-ord-btn.on{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+.pl-ord-row{display:flex;gap:8px;margin-top:8px}.pl-ord-row .btn-pill{flex:1;font-size:12.5px}
+.pl-ord-row .btn-pill.on{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+.song-item .s-drag{width:28px;flex:none;align-self:stretch;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:20px;cursor:grab;touch-action:none}
+.song-item.dragging{opacity:1;transform:scale(1.03);box-shadow:0 12px 30px rgba(0,0,0,.55),0 0 0 2px var(--acc);background:var(--card2);position:relative;z-index:3}
+.song-item.drop-at{box-shadow:0 -3px 0 var(--acc)}
+.song-item.drop-end{box-shadow:0 3px 0 var(--acc)}
+.m-item.hl{color:var(--acc);font-weight:800}
+.icon-btn.q-more{background:none;border:none;width:30px;min-width:30px;color:var(--mut);font-size:20px;box-shadow:none}
+.ord-hint{font-size:12px;color:var(--soft);text-align:center;padding:4px 0 8px}
 .v-ith{width:78px;flex:none;border-radius:8px}
 .v-item .song-info{flex:1;min-width:0}
 .swr{display:flex;align-items:center;gap:12px;background:var(--card2);border:1px solid var(--line2);border-radius:14px;padding:12px;margin-top:12px}
@@ -682,8 +723,8 @@ body.tvi-on.has-mini{padding-bottom:calc(76px + var(--sab))}
 <main>
 <!-- ============ AHORA ============ -->
 <section id="view-ahora" class="view active">
-  <div class="visual-box" id="vbox"><canvas id="viz"></canvas><img class="cover-img" id="coverImg" alt=""><div id="lyr" class="lyr"></div></div>
-  <div class="now-view" id="nowView"><button data-nv="viz"><svg class="viz-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="11" width="3" height="10" rx=".8"/><rect x="7.5" y="4" width="3" height="17" rx=".8"/><rect x="13.5" y="8" width="3" height="13" rx=".8"/><rect x="19.5" y="14" width="3" height="7" rx=".8"/></svg><span data-i18n="nvViz">Visualizador</span></button><button data-nv="lyr" data-i18n="nvLyr">📝 Letra</button></div>
+  <div class="visual-box" id="vbox"><canvas id="viz"></canvas><span class="cov-gif" id="covGif">▶ GIF</span><img class="cover-img" id="coverImg" alt=""><div id="lyr" class="lyr"></div></div>
+  <div class="now-view" id="nowView"><button data-nv="cov" data-i18n="nvCov">🖼️ Portada</button><button data-nv="viz"><svg class="viz-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="11" width="3" height="10" rx=".8"/><rect x="7.5" y="4" width="3" height="17" rx=".8"/><rect x="13.5" y="8" width="3" height="13" rx=".8"/><rect x="19.5" y="14" width="3" height="7" rx=".8"/></svg><span data-i18n="nvViz">Visualizador</span></button><button data-nv="lyr" data-i18n="nvLyr">📝 Letra</button></div>
   <div class="modes" id="modes">
     <button data-mode="barras" data-i18n="mBars">Barras</button>
     <button data-mode="onda" data-i18n="mWave">Onda</button>
@@ -722,7 +763,7 @@ body.tvi-on.has-mini{padding-bottom:calc(76px + var(--sab))}
     <button class="btn-add btn-scan" style="margin-top:10px" data-i18n="addMusicBtn">＋ Agregar música</button>
   </div>
   <div class="card">
-    <div class="card-title"><span id="queueTitle" data-i18n="queue">Cola</span><small id="queueInfo"></small></div>
+    <div class="card-title"><span id="queueTitle" data-i18n="queue">Cola</span><span class="title-right"><small id="queueInfo"></small><button class="btn-pill q-ord-btn hidden" id="btnQOrd" data-i18n="qOrd">✎ Ordenar</button></span></div>
     <div id="nowRadioChips" class="chips hidden"></div>
     <div id="queueList" class="list"></div>
   </div>
@@ -757,6 +798,7 @@ body.tvi-on.has-mini{padding-bottom:calc(76px + var(--sab))}
       <button class="btn-pill" id="btnPlShuf" style="flex:1.4" data-i18n="plRnd">🔀 Al azar</button>
       <button class="btn-pill" id="btnPlRename" style="flex:0 0 52px" title="Renombrar" aria-label="Renombrar">✎</button>
     </div>
+    <div class="pl-ord-row" id="plOrdRow"><button class="btn-pill" id="btnPlOrd" data-i18n="qOrd">✎ Ordenar</button><button class="btn-pill" id="btnPlSort" data-i18n="plSortBtn">↕ Ordenar por…</button></div>
     <div id="plSongs" class="list"></div>
   </div>
   <div class="card hidden" id="vplDetail"></div>
@@ -1018,6 +1060,30 @@ const $ = id => document.getElementById(id);
 function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
 function fmt(s){ if(!isFinite(s)||s<0) return '0:00'; s=Math.floor(s); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), sc=s%60; return (h? h+':'+String(m).padStart(2,'0') : m)+':'+String(sc).padStart(2,'0'); }
+/* V51a ✨ Nombres limpios (boceto aprobado 12 dic, opción A: prendido de fábrica). Solo cambia cómo se VE el nombre:
+   el archivo, su nombre y sus datos no se tocan. Esconde (…)/[…] con dirección web o página de descargas («(mp3.pm)»,
+   «[www.algo.net]»), «_» → espacio y .mp3/.m4a al final. Respeta Remix, En Vivo, Versión…, feat./con. Si queda vacío → original. */
+const CLEAN_WEB=/(www\.|https?:\/\/|\b[\w-]+\.(com|net|org|pm|info|ru|me|io|co|to|cc|biz|xyz|site|online|top|club|fm|tv|mx|es|ve|ar|cl|pe|ec|uy|bo|py|do|cu|cr|gt|hn|sv|ni|pa|us|uk|eu|link|live|app|stream|download|music|audio|mp3|lat|la|ws|su|in)\b)/i;
+function cleanTitle(n){
+  const o=String(n==null? '' : n); let x=o;
+  x=x.replace(/\s*[(\[]([^()\[\]]*)[)\]]/g,(m,inner)=> CLEAN_WEB.test(inner)? ' ' : m);
+  x=x.replace(/\.(mp3|m4a|aac|flac|ogg|opus|wav|wma)\s*$/i,'');
+  if(x.indexOf('_')>=0) x=x.replace(/_+/g,' ');
+  x=x.replace(/\s{2,}/g,' ').replace(/[\s\-–—]+$/,'').replace(/^[\s\-–—]+/,'').trim();
+  return x || o;
+}
+function cleanOn(){ return store.get('cleanNames',true)!==false; }
+function sName(s){ if(!s) return ''; return (cleanOn() && !s.priv)? cleanTitle(s.name) : (s.name||''); }
+/* nombre y artista para mostrar: si la canción no trae artista y el nombre es «Artista - Canción», se separan */
+function cleanNamesChanged(){ try{ renderAll(); updateNowText(); updateMini(); const s=currentId && songById(currentId); if(s && !radioId) updateMediaSession(s); castNextLast=null; castNextSync(); widgetSync(); }catch(e){} }
+/* artista «de mentira» que ponen algunos programas y servidores cuando no saben: se trata como si no hubiera */
+function realArtist(a){ a=String(a||'').trim(); return (cleanOn() && /^[\[<(]?\s*(unknown( artist)?|desconocido|artista desconocido|<unknown>|various)\s*[\]>)]?$/i.test(a))? '' : a; }
+function sParts(s){
+  const n=sName(s);
+  const ra=s? realArtist(s.artist) : '';
+  if(!s || ra || !cleanOn() || s.priv) return {t:n, a:ra};
+  const m=n.match(/^\s*(.+?)\s+[-–—]\s+(.+)$/); return m? {t:m[2].trim(), a:m[1].trim()} : {t:n, a:''};
+}
 function cleanName(n){ const c=String(n||'').replace(/\.[a-z0-9]{2,5}$/i,'').replace(/_/g,' ').trim(); return c || String(n||'Canción'); }
 function shuffleArr(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 const store = {
@@ -1030,7 +1096,7 @@ function isNewSeen(k){ const l=store.get('seenNew',[]); return Array.isArray(l) 
 function seenNew(k){ if(isNewSeen(k)) return; const l=store.get('seenNew',[]); store.set('seenNew',(Array.isArray(l)?l:[]).concat([k])); document.querySelectorAll('[data-new="'+k+'"]').forEach(e=>e.remove()); }
 function newTag(k,cls){ if(isNewSeen(k)) return document.createTextNode(''); const e=el('span',cls||'new-tag',t('kNew')); e.dataset.new=k; return e; }
 let toastT;
-function toast(msg, ms){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),ms||2300); }
+function toast(msg, ms){ const t=$('toast'); t.classList.remove('toast-img'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),ms||2300); }
 /* Estado de v41: audios privados, listas de emisoras y favoritos de canales (se usa en varias partes) */
 const PRIV_KINDS=['wav','waa','wab','tg','sg','call','rec'];
 function musicSongs(){ return songs.filter(s=>!s.priv && !s.temp); } function privSongs(){ return songs.filter(s=>s.priv && !s.temp); }
@@ -1097,15 +1163,19 @@ function onAutoHandoff(ev){
 function pickImage(){
   return new Promise(res=>{
     const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*'; inp.style.display='none';
-    inp.onchange=()=>{
+    inp.onchange=async()=>{
       const f=inp.files && inp.files[0]; inp.remove(); if(!f){ res(null); return; }
+      /* V51b 🖼️: GIF que se mueve → se guarda el primer cuadro (para lo quieto) y el GIF aparte, si pesa ≤ 2 MB */
+      let anim=false; if(/gif/i.test(f.type||'') || /\.gif$/i.test(f.name||'')){ try{ anim=gifAnimated(await f.arrayBuffer()); }catch(e){} }
       const url=URL.createObjectURL(f); const img=new Image();
       img.onload=()=>{ try{
         const S=240, c=document.createElement('canvas'); c.width=c.height=S; const g=c.getContext('2d');
         g.fillStyle='#fff'; g.fillRect(0,0,S,S);
         const k=Math.max(S/img.width,S/img.height), w=img.width*k, h=img.height*k;   /* llena el cuadro (recorta lo que sobra) */
         g.drawImage(img,(S-w)/2,(S-h)/2,w,h);
-        URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg',0.82));
+        URL.revokeObjectURL(url); const d=c.toDataURL('image/jpeg',0.82);
+        if(anim){ if(f.size<=GIF_MAX) pickGif.set(d,f); else setTimeout(()=>toastImg(d,t('gifBig',gifMb(f.size))),350); }
+        res(d);
       }catch(e){ URL.revokeObjectURL(url); res(null); } };
       img.onerror=()=>{ URL.revokeObjectURL(url); toast(t('logoBad')); res(null); };
       img.src=url;
@@ -1113,9 +1183,26 @@ function pickImage(){
     document.body.appendChild(inp); inp.click();
   });
 }
+/* V51b: logos GIF de las emisoras (el GIF va en la base de datos; st.logo sigue siendo la foto quieta para todo lo demás) */
+const pickGif=new Map(), stGif=new Map();
+function logoSig(d){ d=String(d||''); return d.length+':'+d.slice(-48); }
+async function stGifSave(st){
+  const g=st && st.logo && pickGif.get(st.logo); if(!g) return;
+  try{ await dbPut('imgs',{id:'st:'+st.id, blob:g, sig:logoSig(st.logo)}); st.gif=1; saveRadios();
+    const o=stGif.get(st.id); if(o && o.url) URL.revokeObjectURL(o.url);
+    const n={sig:logoSig(st.logo), url:URL.createObjectURL(g), b64:''}; stGif.set(st.id,n); b64Of(g).then(x=>{ n.b64=x; }); }catch(e){}
+  pickGif.clear();
+}
+function stGifOk(st){ if(!st || !st.gif || !st.logo || st.priv || reduceMotion()) return null; const o=stGif.get(st.id);
+  if(o) return o.sig===logoSig(st.logo) && o.url? o : null;
+  if(!db) return null; stGif.set(st.id,{sig:'…', url:''});
+  dbGet('imgs','st:'+st.id).then(r=>{ if(!r || !r.blob) return; const n={sig:r.sig, url:URL.createObjectURL(r.blob), b64:''}; stGif.set(st.id,n); b64Of(r.blob).then(x=>{ n.b64=x; });
+    if(r.sig===logoSig(st.logo) && st.id===radioId){ renderRadio(); try{ if(nowRadioMode()) renderQueue(); }catch(e){} showStationTile(st); } }).catch(()=>{});
+  return null; }
+function stGifUrl(st){ const o=stGifOk(st); return o? o.url : ''; }
 async function setStationLogo(st){
   const d=await pickImage(); if(!d) return;
-  st.logo=d; saveRadios(); renderRadio();
+  st.logo=d; await stGifSave(st); saveRadios(); renderRadio();
   if(st.id===radioId) showStationTile(st);
   toast(t('logoSet'));
 }
@@ -1154,6 +1241,19 @@ function deleteStationUndo(st){
   toastUndo(t('stDelU',st.name),()=>{ radios.splice(Math.min(i,radios.length),0,st); saveRadios(); inLists.forEach(([L,k])=>{ if(!L.ids.includes(st.id)) L.ids.splice(Math.min(k,L.ids.length),0,st.id); }); saveRadioLists(); renderRadio(); toast(t('undone')); });
 }
 /* lo que está sonando (si la emisora lo manda) */
+/* V51 · 📻 si el título que manda la emisora EMPIEZA con su propio nombre («Zeta 92.3 (WCMQ) — Canción»), se quita esa parte
+   y el separador; si no queda nada (o es solo el nombre), no se muestra línea (aprobado 15 dic, 20:55) */
+function radioSongClean(t, names){
+  t=String(t||'').replace(/\s+/g,' ').trim(); if(!t) return '';
+  for(const n0 of (names||[])){
+    const n=String(n0||'').replace(/\s+/g,' ').trim(); if(n.length<2) continue;
+    if(t.toLowerCase()===n.toLowerCase()) return '';
+    const esc=n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/ /g,'\\s+');
+    const m=t.match(new RegExp('^'+esc+'\\s*(?:[—–\\-:|]\\s*|$)','i'));
+    if(m){ t=t.slice(m[0].length).trim(); if(!t) return ''; }
+  }
+  return t;
+}
 function radioSubText(){ return radioNowTitle? '🎵 '+radioNowTitle : '📻 '+t('liveRadio'); }
 
 /* ================= v44c: 🔒 TV CON CANDADO (listas M3U y canales .m3u8) =================
@@ -2130,15 +2230,20 @@ function renderVplDetail(){
   c.appendChild(del);
 }
 /* ≡ arrastrar para reordenar */
-function dragReorder(handle,row,list,done){
+function dragReorder(handle,row,list,done,sel){
   handle.style.touchAction='none';
   handle.addEventListener('pointerdown',e=>{
-    e.preventDefault(); const rows=[...list.querySelectorAll('.v-item')]; const from=rows.indexOf(row); let to=from;
+    e.preventDefault(); e.stopPropagation(); const rows=[...list.querySelectorAll(sel||'.v-item')]; const from=rows.indexOf(row); let to=from, lastY=e.clientY, auto=null;
     row.classList.add('dragging'); try{ handle.setPointerCapture(e.pointerId); }catch(x){}
-    const move=ev=>{ const y=ev.clientY; let k=rows.length-1; for(let j=0;j<rows.length;j++){ const r=rows[j].getBoundingClientRect(); if(y<r.top+r.height/2){ k=j; break; } }
-      to=k; rows.forEach((r,j)=>r.classList.toggle('drop-at',j===to && to!==from)); };
-    const up=()=>{ handle.removeEventListener('pointermove',move); handle.removeEventListener('pointerup',up); handle.removeEventListener('pointercancel',up);
-      row.classList.remove('dragging'); rows.forEach(r=>r.classList.remove('drop-at')); if(to!==from) done(from,to); };
+    /* V51b: «to» = lugar final; la línea cian marca dónde cae. Cerca del borde de la pantalla la lista se desplaza sola. */
+    const mark=()=>{ const y=lastY; let k=rows.length; for(let j=0;j<rows.length;j++){ const r=rows[j].getBoundingClientRect(); if(y<r.top+r.height/2){ k=j; break; } }
+      to= k>from? k-1 : k; rows.forEach((r,j)=>{ r.classList.toggle('drop-at',to!==from && j===k && k<rows.length); r.classList.toggle('drop-end',to!==from && k===rows.length && j===rows.length-1); }); };
+    const scrollEl=document.scrollingElement||document.documentElement;
+    const tick=()=>{ const h=innerHeight, y=lastY, edge=90; let d=0; if(y<edge) d=-Math.ceil((edge-y)/6); else if(y>h-edge-60) d=Math.ceil((y-(h-edge-60))/6); if(d){ scrollEl.scrollTop+=d; mark(); } };
+    auto=setInterval(tick,16);
+    const move=ev=>{ lastY=ev.clientY; mark(); };
+    const up=()=>{ clearInterval(auto); handle.removeEventListener('pointermove',move); handle.removeEventListener('pointerup',up); handle.removeEventListener('pointercancel',up);
+      row.classList.remove('dragging'); rows.forEach(r=>{ r.classList.remove('drop-at'); r.classList.remove('drop-end'); }); if(to!==from) done(from,to); };
     handle.addEventListener('pointermove',move); handle.addEventListener('pointerup',up); handle.addEventListener('pointercancel',up);
   });
 }
@@ -2157,7 +2262,7 @@ async function tvInlineShot(){
 
 
 /* ================= IDIOMAS (v41) ================= */
-const VERSION='50';
+const VERSION='51';
 const LANGS={es:'Español',en:'English',pt:'Português',fr:'Français'};
 const I18N={
 es:{
@@ -2704,10 +2809,14 @@ Object.assign(I18N.es,{"au2_home": "Inicio", "au2_music": "Música", "au2_lists"
 Object.assign(I18N.en,{"au2_home": "Home", "au2_music": "Music", "au2_lists": "Playlists", "au2_radio": "Radio", "au2_resume": "Pick up where you left off", "au2_mix": "Shuffle all", "au2_fav": "Favorites", "au2_top": "Most played", "au2_recent": "Recent", "au2_topSub": "Your top 25", "au2_recentSub": "What you heard last", "au2_artists": "Artists", "au2_albums": "Albums", "au2_folders": "Folders", "au2_all": "All songs", "au2_az": "A–Z", "au2_foldSub": "As on your phone", "au2_noRadio": "No stations yet", "au2_noRadioSub": "Add them on the phone, with the car parked", "au2_noMusic": "No songs yet", "au2_noLists": "No playlists yet", "au2_addOnPhone": "Add them on the phone, with the car parked", "au2_live": "● Live", "au2_liveNow": "● Live · playing", "au2_radioSub": "Prometeo · Radio", "au2_notFound": "I couldn't find that in your Prometeo", "au2_unknown": "Unknown", "au2_openApp": "Open Prometeo once on the phone", "au2_pickFirst": "Choose a song or a station", "au2_radioFail": "The station is not responding", "au2_songFail": "Couldn't play · open Prometeo once on the phone"});
 Object.assign(I18N.pt,{"au2_home": "Início", "au2_music": "Música", "au2_lists": "Listas", "au2_radio": "Rádio", "au2_resume": "Continuar de onde parou", "au2_mix": "Misturar tudo", "au2_fav": "Favoritas", "au2_top": "Mais ouvidas", "au2_recent": "Recentes", "au2_topSub": "Suas 25 mais tocadas", "au2_recentSub": "O que você ouviu por último", "au2_artists": "Artistas", "au2_albums": "Álbuns", "au2_folders": "Pastas", "au2_all": "Todas as músicas", "au2_az": "A–Z", "au2_foldSub": "Como no seu celular", "au2_noRadio": "Você ainda não tem emissoras", "au2_noRadioSub": "Adicione no celular, com o carro estacionado", "au2_noMusic": "Você ainda não tem músicas", "au2_noLists": "Você ainda não tem listas", "au2_addOnPhone": "Adicione no celular, com o carro estacionado", "au2_live": "● Ao vivo", "au2_liveNow": "● Ao vivo · tocando", "au2_radioSub": "Prometeo · Rádio", "au2_notFound": "Não encontrei isso no seu Prometeo", "au2_unknown": "Desconhecido", "au2_openApp": "Abra o Prometeo uma vez no celular", "au2_pickFirst": "Escolha uma música ou uma emissora", "au2_radioFail": "A emissora não responde", "au2_songFail": "Não foi possível tocar · abra o Prometeo uma vez no celular"});
 Object.assign(I18N.fr,{"au2_home": "Accueil", "au2_music": "Musique", "au2_lists": "Listes", "au2_radio": "Radio", "au2_resume": "Reprendre où vous en étiez", "au2_mix": "Tout mélanger", "au2_fav": "Favoris", "au2_top": "Les plus écoutés", "au2_recent": "Récents", "au2_topSub": "Vos 25 plus écoutés", "au2_recentSub": "Ce que vous avez écouté en dernier", "au2_artists": "Artistes", "au2_albums": "Albums", "au2_folders": "Dossiers", "au2_all": "Tous les titres", "au2_az": "A–Z", "au2_foldSub": "Comme sur votre téléphone", "au2_noRadio": "Vous n'avez pas encore de stations", "au2_noRadioSub": "Ajoutez-les sur le téléphone, voiture garée", "au2_noMusic": "Vous n'avez pas encore de titres", "au2_noLists": "Vous n'avez pas encore de listes", "au2_addOnPhone": "Ajoutez-les sur le téléphone, voiture garée", "au2_live": "● En direct", "au2_liveNow": "● En direct · en cours", "au2_radioSub": "Prometeo · Radio", "au2_notFound": "Je n'ai pas trouvé ça dans votre Prometeo", "au2_unknown": "Inconnu", "au2_openApp": "Ouvrez Prometeo une fois sur le téléphone", "au2_pickFirst": "Choisissez un titre ou une station", "au2_radioFail": "La station ne répond pas", "au2_songFail": "Lecture impossible · ouvrez Prometeo une fois sur le téléphone"});
-Object.assign(I18N.es,{"nvViz": "Visualizador", "nvLyr": "📝 Letra", "lyrNone": "Esta canción no tiene letra", "lyrHow": "Prometeo busca un archivo de letra con el mismo nombre, en la misma carpeta", "lyrExTag": "← así se llama", "lyrPick": "Elegir archivo de letra", "lyrPick2": "Elegir otro archivo de letra", "lyrSet": "📝 Letra guardada para «{0}»", "lyrBad": "Ese archivo no tiene una letra que Prometeo pueda leer", "lyrTap": "Toca una línea y la canción salta a ese momento", "lyrNoSong": "Elige una canción para ver su letra", "kT": "Karaoke", "kHow": "Cuánta voz quitar", "kNormal": "Normal", "kPoca": "Poca", "kCasi": "Casi toda", "kBig": "Mostrar letra grande", "kBigSub": "Si la canción tiene letra (.lrc)", "kNote": "Funciona sin internet: Prometeo resta los dos lados del sonido y la voz, que suele ir al centro, casi desaparece. Funciona muy bien en unas canciones y menos en otras. Solo en el teléfono y audífonos; para el carro o el TV, guarda la versión karaoke con ✂️ Recortar.", "kOn": "🎤 Karaoke · voz quitada", "kSome": "🎤 Karaoke · poca voz quitada", "kOff": "🎤 Karaoke apagado", "kOnShort": "Karaoke · voz quitada", "kSomeShort": "Karaoke · poca voz quitada", "kMono": "Esta canción no permite quitar la voz", "kVoice": "Voz quitada", "kBigChip": "Letra grande", "kExit": "✕ Salir", "kNext": "Siguiente: {0}", "kCast": "En el TV suena normal: el karaoke en vivo es solo en el teléfono", "kRadio": "El karaoke es para tus canciones, no para la radio", "smKara": "Karaoke", "kSave": "Sin voz (karaoke)", "kSaveSub": "Guarda la pista para cantar", "kNew": "NUEVO", "kSaveBtn": "Guardar versión karaoke", "kSaving": "Quitando la voz", "kMp3": "La versión karaoke se guarda en MP3 (se oye en todo, incluido el carro)."});
-Object.assign(I18N.en,{"nvViz": "Visualizer", "nvLyr": "📝 Lyrics", "lyrNone": "This song has no lyrics", "lyrHow": "Prometeo looks for a lyrics file with the same name, in the same folder", "lyrExTag": "← name it like this", "lyrPick": "Choose lyrics file", "lyrPick2": "Choose another lyrics file", "lyrSet": "📝 Lyrics saved for “{0}”", "lyrBad": "That file doesn't have lyrics Prometeo can read", "lyrTap": "Tap a line to jump to that moment", "lyrNoSong": "Choose a song to see its lyrics", "kT": "Karaoke", "kHow": "How much voice to remove", "kNormal": "Normal", "kPoca": "A little", "kCasi": "Almost all", "kBig": "Show big lyrics", "kBigSub": "If the song has lyrics (.lrc)", "kNote": "Works offline: Prometeo subtracts the two sides of the sound and the voice, usually in the center, almost disappears. It works very well on some songs and less on others. Phone and headphones only; for the car or the TV, save the karaoke version with ✂️ Trim.", "kOn": "🎤 Karaoke · voice removed", "kSome": "🎤 Karaoke · a little voice removed", "kOff": "🎤 Karaoke off", "kOnShort": "Karaoke · voice removed", "kSomeShort": "Karaoke · a little voice removed", "kMono": "This song doesn't allow removing the voice", "kVoice": "Voice removed", "kBigChip": "Big lyrics", "kExit": "✕ Exit", "kNext": "Next: {0}", "kCast": "The TV plays it normally: live karaoke is phone only", "kRadio": "Karaoke is for your songs, not for the radio", "smKara": "Karaoke", "kSave": "No voice (karaoke)", "kSaveSub": "Saves the track to sing along", "kNew": "NEW", "kSaveBtn": "Save karaoke version", "kSaving": "Removing the voice", "kMp3": "The karaoke version is saved as MP3 (plays everywhere, including the car)."});
-Object.assign(I18N.pt,{"nvViz": "Visualizador", "nvLyr": "📝 Letra", "lyrNone": "Esta música não tem letra", "lyrHow": "O Prometeo procura um arquivo de letra com o mesmo nome, na mesma pasta", "lyrExTag": "← chame assim", "lyrPick": "Escolher arquivo de letra", "lyrPick2": "Escolher outro arquivo de letra", "lyrSet": "📝 Letra salva para «{0}»", "lyrBad": "Esse arquivo não tem uma letra que o Prometeo consiga ler", "lyrTap": "Toque numa linha e a música pula para esse momento", "lyrNoSong": "Escolha uma música para ver a letra", "kT": "Karaokê", "kHow": "Quanta voz tirar", "kNormal": "Normal", "kPoca": "Pouca", "kCasi": "Quase toda", "kBig": "Mostrar letra grande", "kBigSub": "Se a música tiver letra (.lrc)", "kNote": "Funciona sem internet: o Prometeo subtrai os dois lados do som e a voz, que costuma ficar no centro, quase desaparece. Funciona muito bem em algumas músicas e menos em outras. Só no celular e fones; para o carro ou a TV, salve a versão karaokê com ✂️ Cortar.", "kOn": "🎤 Karaokê · voz tirada", "kSome": "🎤 Karaokê · pouca voz tirada", "kOff": "🎤 Karaokê desligado", "kOnShort": "Karaokê · voz tirada", "kSomeShort": "Karaokê · pouca voz tirada", "kMono": "Esta música não permite tirar a voz", "kVoice": "Voz tirada", "kBigChip": "Letra grande", "kExit": "✕ Sair", "kNext": "Próxima: {0}", "kCast": "Na TV toca normal: o karaokê ao vivo é só no celular", "kRadio": "O karaokê é para as suas músicas, não para o rádio", "smKara": "Karaokê", "kSave": "Sem voz (karaokê)", "kSaveSub": "Salva a faixa para cantar", "kNew": "NOVO", "kSaveBtn": "Salvar versão karaokê", "kSaving": "Tirando a voz", "kMp3": "A versão karaokê é salva em MP3 (toca em tudo, inclusive no carro)."});
-Object.assign(I18N.fr,{"nvViz": "Visualiseur", "nvLyr": "📝 Paroles", "lyrNone": "Cette chanson n'a pas de paroles", "lyrHow": "Prometeo cherche un fichier de paroles du même nom, dans le même dossier", "lyrExTag": "← nommez-le ainsi", "lyrPick": "Choisir un fichier de paroles", "lyrPick2": "Choisir un autre fichier de paroles", "lyrSet": "📝 Paroles enregistrées pour « {0} »", "lyrBad": "Ce fichier ne contient pas de paroles lisibles par Prometeo", "lyrTap": "Touchez une ligne pour aller à ce moment", "lyrNoSong": "Choisissez une chanson pour voir ses paroles", "kT": "Karaoké", "kHow": "Combien de voix retirer", "kNormal": "Normal", "kPoca": "Un peu", "kCasi": "Presque toute", "kBig": "Afficher les paroles en grand", "kBigSub": "Si la chanson a des paroles (.lrc)", "kNote": "Fonctionne hors ligne : Prometeo soustrait les deux côtés du son et la voix, souvent au centre, disparaît presque. Ça marche très bien sur certaines chansons et moins sur d'autres. Téléphone et écouteurs uniquement ; pour la voiture ou la TV, enregistrez la version karaoké avec ✂️ Couper.", "kOn": "🎤 Karaoké · voix retirée", "kSome": "🎤 Karaoké · un peu de voix retirée", "kOff": "🎤 Karaoké désactivé", "kOnShort": "Karaoké · voix retirée", "kSomeShort": "Karaoké · un peu de voix retirée", "kMono": "Cette chanson ne permet pas de retirer la voix", "kVoice": "Voix retirée", "kBigChip": "Paroles en grand", "kExit": "✕ Quitter", "kNext": "Ensuite : {0}", "kCast": "La TV la joue normalement : le karaoké en direct est seulement sur le téléphone", "kRadio": "Le karaoké est pour vos chansons, pas pour la radio", "smKara": "Karaoké", "kSave": "Sans voix (karaoké)", "kSaveSub": "Enregistre la piste pour chanter", "kNew": "NOUVEAU", "kSaveBtn": "Enregistrer la version karaoké", "kSaving": "Retrait de la voix", "kMp3": "La version karaoké est enregistrée en MP3 (se lit partout, y compris en voiture)."});
+Object.assign(I18N.es,{"nvViz": "Visualizador", "nvLyr": "📝 Letra", "lyrNone": "Esta canción no tiene letra", "lyrHow": "Cualquier archivo <b>.lrc</b> (se mueve con la canción) o <b>.txt</b> (letra fija), aunque tenga otro nombre.", "lyrExTag": "Truco: si lo guardas con el <b>mismo nombre</b> de la canción y en la <b>misma carpeta</b>, Prometeo lo encuentra solo, sin tocar nada.", "lyrPick": "Elegir archivo de letra", "lyrPick2": "Elegir otro archivo de letra", "lyrSet": "📝 Letra guardada para «{0}»", "lyrBad": "Ese archivo no tiene una letra que Prometeo pueda leer", "lyrTap": "Toca una línea y la canción salta a ese momento", "lyrNoSong": "Elige una canción para ver su letra", "kT": "Karaoke", "kHow": "Cuánta voz quitar", "kNormal": "Normal", "kPoca": "Poca", "kCasi": "Casi toda", "kBig": "Mostrar letra grande", "kBigSub": "Si la canción tiene letra (.lrc)", "kNote": "Funciona sin internet: Prometeo resta los dos lados del sonido y la voz, que suele ir al centro, casi desaparece. Funciona muy bien en unas canciones y menos en otras. Solo en el teléfono y audífonos; para el carro o el TV, guarda la versión karaoke con ✂️ Recortar.", "kOn": "🎤 Karaoke · voz quitada", "kSome": "🎤 Karaoke · poca voz quitada", "kOff": "🎤 Karaoke apagado", "kOnShort": "Karaoke · voz quitada", "kSomeShort": "Karaoke · poca voz quitada", "kMono": "Esta canción no permite quitar la voz", "kVoice": "Voz quitada", "kBigChip": "Letra grande", "kExit": "✕ Salir", "kNext": "Siguiente: {0}", "kCast": "En el TV suena normal: el karaoke en vivo es solo en el teléfono", "kRadio": "El karaoke es para tus canciones, no para la radio", "smKara": "Karaoke", "kSave": "Sin voz (karaoke)", "kSaveSub": "Guarda la pista para cantar", "kNew": "NUEVO", "kSaveBtn": "Guardar versión karaoke", "kSaving": "Quitando la voz", "kMp3": "La versión karaoke se guarda en MP3 (se oye en todo, incluido el carro)."});
+Object.assign(I18N.en,{"nvViz": "Visualizer", "nvLyr": "📝 Lyrics", "lyrNone": "This song has no lyrics", "lyrHow": "Any <b>.lrc</b> file (moves with the song) or <b>.txt</b> (fixed lyrics), even with a different name.", "lyrExTag": "Tip: if you save it with the <b>same name</b> as the song and in the <b>same folder</b>, Prometeo finds it by itself, no taps needed.", "lyrPick": "Choose lyrics file", "lyrPick2": "Choose another lyrics file", "lyrSet": "📝 Lyrics saved for “{0}”", "lyrBad": "That file doesn't have lyrics Prometeo can read", "lyrTap": "Tap a line to jump to that moment", "lyrNoSong": "Choose a song to see its lyrics", "kT": "Karaoke", "kHow": "How much voice to remove", "kNormal": "Normal", "kPoca": "A little", "kCasi": "Almost all", "kBig": "Show big lyrics", "kBigSub": "If the song has lyrics (.lrc)", "kNote": "Works offline: Prometeo subtracts the two sides of the sound and the voice, usually in the center, almost disappears. It works very well on some songs and less on others. Phone and headphones only; for the car or the TV, save the karaoke version with ✂️ Trim.", "kOn": "🎤 Karaoke · voice removed", "kSome": "🎤 Karaoke · a little voice removed", "kOff": "🎤 Karaoke off", "kOnShort": "Karaoke · voice removed", "kSomeShort": "Karaoke · a little voice removed", "kMono": "This song doesn't allow removing the voice", "kVoice": "Voice removed", "kBigChip": "Big lyrics", "kExit": "✕ Exit", "kNext": "Next: {0}", "kCast": "The TV plays it normally: live karaoke is phone only", "kRadio": "Karaoke is for your songs, not for the radio", "smKara": "Karaoke", "kSave": "No voice (karaoke)", "kSaveSub": "Saves the track to sing along", "kNew": "NEW", "kSaveBtn": "Save karaoke version", "kSaving": "Removing the voice", "kMp3": "The karaoke version is saved as MP3 (plays everywhere, including the car)."});
+Object.assign(I18N.pt,{"nvViz": "Visualizador", "nvLyr": "📝 Letra", "lyrNone": "Esta música não tem letra", "lyrHow": "Qualquer arquivo <b>.lrc</b> (acompanha a música) ou <b>.txt</b> (letra fixa), mesmo com outro nome.", "lyrExTag": "Dica: se você salvar com o <b>mesmo nome</b> da música e na <b>mesma pasta</b>, o Prometeo encontra sozinho, sem tocar em nada.", "lyrPick": "Escolher arquivo de letra", "lyrPick2": "Escolher outro arquivo de letra", "lyrSet": "📝 Letra salva para «{0}»", "lyrBad": "Esse arquivo não tem uma letra que o Prometeo consiga ler", "lyrTap": "Toque numa linha e a música pula para esse momento", "lyrNoSong": "Escolha uma música para ver a letra", "kT": "Karaokê", "kHow": "Quanta voz tirar", "kNormal": "Normal", "kPoca": "Pouca", "kCasi": "Quase toda", "kBig": "Mostrar letra grande", "kBigSub": "Se a música tiver letra (.lrc)", "kNote": "Funciona sem internet: o Prometeo subtrai os dois lados do som e a voz, que costuma ficar no centro, quase desaparece. Funciona muito bem em algumas músicas e menos em outras. Só no celular e fones; para o carro ou a TV, salve a versão karaokê com ✂️ Cortar.", "kOn": "🎤 Karaokê · voz tirada", "kSome": "🎤 Karaokê · pouca voz tirada", "kOff": "🎤 Karaokê desligado", "kOnShort": "Karaokê · voz tirada", "kSomeShort": "Karaokê · pouca voz tirada", "kMono": "Esta música não permite tirar a voz", "kVoice": "Voz tirada", "kBigChip": "Letra grande", "kExit": "✕ Sair", "kNext": "Próxima: {0}", "kCast": "Na TV toca normal: o karaokê ao vivo é só no celular", "kRadio": "O karaokê é para as suas músicas, não para o rádio", "smKara": "Karaokê", "kSave": "Sem voz (karaokê)", "kSaveSub": "Salva a faixa para cantar", "kNew": "NOVO", "kSaveBtn": "Salvar versão karaokê", "kSaving": "Tirando a voz", "kMp3": "A versão karaokê é salva em MP3 (toca em tudo, inclusive no carro)."});
+Object.assign(I18N.es,{"nvCov":"🖼️ Portada","gifBig":"Pesa {0} MB: muy pesado para moverse, se guardó quieto.","qOrd":"✎ Ordenar","qOrdDone":"✓ Listo","qMoved":"«{0}» movida al {1}.º lugar","qmNext":"Que suene después de esta","qmFirst":"Mover al principio","qmLast":"Mover al final","qmOut":"Quitar de «A continuación»","qmAddPl":"Agregar a playlist…","qNextT":"⏭ «{0}» suena después","qFirstT":"⤒ «{0}» al principio","qLastT":"⤓ «{0}» al final","plSortBtn":"↕ Ordenar por…","plSortT":"Ordenar «{0}» por","psName":"🔤 Nombre","psArtist":"👤 Artista","psAdded":"🆕 Recién agregadas","psRev":"⇅ Al revés del orden actual","plSorted":"«{0}» ordenada","qOrdHint":"Mantén ≡ y arrastra a donde quieras"});
+Object.assign(I18N.en,{"nvCov":"🖼️ Cover","gifBig":"It's {0} MB: too heavy to animate, saved as a still image.","qOrd":"✎ Reorder","qOrdDone":"✓ Done","qMoved":"“{0}” moved to #{1}","qmNext":"Play after this one","qmFirst":"Move to top","qmLast":"Move to bottom","qmOut":"Remove from “Up next”","qmAddPl":"Add to playlist…","qNextT":"⏭ “{0}” plays next","qFirstT":"⤒ “{0}” to the top","qLastT":"⤓ “{0}” to the bottom","plSortBtn":"↕ Sort by…","plSortT":"Sort “{0}” by","psName":"🔤 Name","psArtist":"👤 Artist","psAdded":"🆕 Recently added","psRev":"⇅ Reverse current order","plSorted":"“{0}” sorted","qOrdHint":"Hold ≡ and drag it where you want"});
+Object.assign(I18N.pt,{"nvCov":"🖼️ Capa","gifBig":"Pesa {0} MB: pesado demais para se mexer, ficou parado.","qOrd":"✎ Ordenar","qOrdDone":"✓ Pronto","qMoved":"«{0}» movida para o {1}.º lugar","qmNext":"Tocar depois desta","qmFirst":"Mover para o início","qmLast":"Mover para o final","qmOut":"Tirar de «A seguir»","qmAddPl":"Adicionar à playlist…","qNextT":"⏭ «{0}» toca depois","qFirstT":"⤒ «{0}» no início","qLastT":"⤓ «{0}» no final","plSortBtn":"↕ Ordenar por…","plSortT":"Ordenar «{0}» por","psName":"🔤 Nome","psArtist":"👤 Artista","psAdded":"🆕 Adicionadas recentemente","psRev":"⇅ Inverter a ordem atual","plSorted":"«{0}» ordenada","qOrdHint":"Segure ≡ e arraste para onde quiser"});
+Object.assign(I18N.fr,{"nvCov":"🖼️ Pochette","gifBig":"Il pèse {0} Mo : trop lourd pour bouger, enregistré en image fixe.","qOrd":"✎ Réordonner","qOrdDone":"✓ OK","qMoved":"« {0} » déplacée en {1}ᵉ position","qmNext":"Jouer après celle-ci","qmFirst":"Mettre au début","qmLast":"Mettre à la fin","qmOut":"Retirer de « À suivre »","qmAddPl":"Ajouter à une playlist…","qNextT":"⏭ « {0} » passe ensuite","qFirstT":"⤒ « {0} » au début","qLastT":"⤓ « {0} » à la fin","plSortBtn":"↕ Trier par…","plSortT":"Trier « {0} » par","psName":"🔤 Nom","psArtist":"👤 Artiste","psAdded":"🆕 Ajout récent","psRev":"⇅ Inverser l'ordre actuel","plSorted":"« {0} » triée","qOrdHint":"Maintenez ≡ et glissez où vous voulez"});
+Object.assign(I18N.fr,{"nvViz": "Visualiseur", "nvLyr": "📝 Paroles", "lyrNone": "Cette chanson n'a pas de paroles", "lyrHow": "N'importe quel fichier <b>.lrc</b> (suit la chanson) ou <b>.txt</b> (paroles fixes), même avec un autre nom.", "lyrExTag": "Astuce : si vous l'enregistrez avec le <b>même nom</b> que la chanson et dans le <b>même dossier</b>, Prometeo le trouve tout seul.", "lyrPick": "Choisir un fichier de paroles", "lyrPick2": "Choisir un autre fichier de paroles", "lyrSet": "📝 Paroles enregistrées pour « {0} »", "lyrBad": "Ce fichier ne contient pas de paroles lisibles par Prometeo", "lyrTap": "Touchez une ligne pour aller à ce moment", "lyrNoSong": "Choisissez une chanson pour voir ses paroles", "kT": "Karaoké", "kHow": "Combien de voix retirer", "kNormal": "Normal", "kPoca": "Un peu", "kCasi": "Presque toute", "kBig": "Afficher les paroles en grand", "kBigSub": "Si la chanson a des paroles (.lrc)", "kNote": "Fonctionne hors ligne : Prometeo soustrait les deux côtés du son et la voix, souvent au centre, disparaît presque. Ça marche très bien sur certaines chansons et moins sur d'autres. Téléphone et écouteurs uniquement ; pour la voiture ou la TV, enregistrez la version karaoké avec ✂️ Couper.", "kOn": "🎤 Karaoké · voix retirée", "kSome": "🎤 Karaoké · un peu de voix retirée", "kOff": "🎤 Karaoké désactivé", "kOnShort": "Karaoké · voix retirée", "kSomeShort": "Karaoké · un peu de voix retirée", "kMono": "Cette chanson ne permet pas de retirer la voix", "kVoice": "Voix retirée", "kBigChip": "Paroles en grand", "kExit": "✕ Quitter", "kNext": "Ensuite : {0}", "kCast": "La TV la joue normalement : le karaoké en direct est seulement sur le téléphone", "kRadio": "Le karaoké est pour vos chansons, pas pour la radio", "smKara": "Karaoké", "kSave": "Sans voix (karaoké)", "kSaveSub": "Enregistre la piste pour chanter", "kNew": "NOUVEAU", "kSaveBtn": "Enregistrer la version karaoké", "kSaving": "Retrait de la voix", "kMp3": "La version karaoké est enregistrée en MP3 (se lit partout, y compris en voiture)."});
 Object.assign(I18N.es,{"bkResume": "Sigues donde quedaste:", "bkBack": "Atrás 15 segundos", "bkFwd": "Adelante 30 segundos", "bkLeft": "quedan {0}", "bkNextCh": "📚 Sigue: {0}", "bkFinished": "📚 Terminado: no hay más capítulos en esta carpeta", "bkRestarted": "↺ Desde el principio", "bkEmpty": "Aquí salen tus audiolibros y podcasts (audios de más de 20 minutos).", "bkDone": "Terminado", "bkLeftAt": "Quedaste en {0} de {1}", "bkNew": "Sin empezar", "bkSeg": "Audiolibros y podcasts · {0}", "bkTag": "Audiolibro", "bkIs": "Es audiolibro o podcast", "bkIsSub": "Encendido = recuerda el punto y muestra ⏪ ⏩", "bkOnT": "📚 Modo audiolibro encendido para este audio", "bkOffT": "Modo audiolibro apagado para este audio", "bkRestart": "Empezar desde el principio", "bkSpeedNote": "Velocidad · la voz no se pone aguda"});
 Object.assign(I18N.en,{"bkResume": "Picking up where you left off:", "bkBack": "Back 15 seconds", "bkFwd": "Forward 30 seconds", "bkLeft": "{0} left", "bkNextCh": "📚 Next: {0}", "bkFinished": "📚 Finished: no more chapters in this folder", "bkRestarted": "↺ From the beginning", "bkEmpty": "Your audiobooks and podcasts show here (audio longer than 20 minutes).", "bkDone": "Finished", "bkLeftAt": "You stopped at {0} of {1}", "bkNew": "Not started", "bkSeg": "Audiobooks & podcasts · {0}", "bkTag": "Audiobook", "bkIs": "Audiobook or podcast", "bkIsSub": "On = remembers your spot and shows ⏪ ⏩", "bkOnT": "📚 Audiobook mode on for this audio", "bkOffT": "Audiobook mode off for this audio", "bkRestart": "Start from the beginning", "bkSpeedNote": "Speed · the voice doesn't get high-pitched"});
 Object.assign(I18N.pt,{"bkResume": "Continuando de onde parou:", "bkBack": "Voltar 15 segundos", "bkFwd": "Avançar 30 segundos", "bkLeft": "faltam {0}", "bkNextCh": "📚 Próximo: {0}", "bkFinished": "📚 Terminado: não há mais capítulos nesta pasta", "bkRestarted": "↺ Desde o começo", "bkEmpty": "Aqui aparecem seus audiolivros e podcasts (áudios de mais de 20 minutos).", "bkDone": "Terminado", "bkLeftAt": "Parou em {0} de {1}", "bkNew": "Não começado", "bkSeg": "Audiolivros e podcasts · {0}", "bkTag": "Audiolivro", "bkIs": "É audiolivro ou podcast", "bkIsSub": "Ligado = lembra o ponto e mostra ⏪ ⏩", "bkOnT": "📚 Modo audiolivro ligado para este áudio", "bkOffT": "Modo audiolivro desligado para este áudio", "bkRestart": "Começar do início", "bkSpeedNote": "Velocidade · a voz não fica aguda"});
@@ -2720,6 +2829,10 @@ Object.assign(I18N.es,{"nTime1":"1 vez","topName": "Lo más escuchado", "topSub"
 Object.assign(I18N.en,{"nTime1":"1 time","topName": "Most played", "topSub": "Your top 25 · builds itself", "recName": "Recent", "recSub": "The last 50 you heard", "myPls": "My playlists", "playAll": "Play all", "rndBtn": "Shuffle", "smPrivB": "Only you see this.", "smPriv": "It's saved on your phone; Prometeo sends nothing anywhere.", "topMonth": "This month", "topAll": "All time", "nTimes": "{0} times", "tdToday": "Today", "tdYest": "Yesterday", "clearHist": "Clear history", "histCleared": "History cleared", "smHold": "Press and hold a song = the same menu as always", "topEmpty": "Nothing here yet: a song counts when it plays for more than 30 seconds.", "recEmpty": "The last songs you heard show here (more than 30 seconds)."});
 Object.assign(I18N.pt,{"nTime1":"1 vez","topName": "Mais ouvidas", "topSub": "Suas 25 mais tocadas · se monta sozinha", "recName": "Recentes", "recSub": "As últimas 50 que você ouviu", "myPls": "Minhas playlists", "playAll": "Tocar todas", "rndBtn": "Aleatório", "smPrivB": "Só você vê isto.", "smPriv": "Fica salvo no seu celular; o Prometeo não envia nada a lugar nenhum.", "topMonth": "Este mês", "topAll": "Sempre", "nTimes": "{0} vezes", "tdToday": "Hoje", "tdYest": "Ontem", "clearHist": "Apagar histórico", "histCleared": "Histórico apagado", "smHold": "Segurar uma música = o mesmo menu de sempre", "topEmpty": "Ainda não há nada aqui: cada música conta quando toca mais de 30 segundos.", "recEmpty": "Aqui aparecem as últimas músicas que você ouviu (mais de 30 segundos)."});
 Object.assign(I18N.fr,{"nTime1":"1 fois","topName": "Les plus écoutés", "topSub": "Vos 25 plus écoutés · se crée toute seule", "recName": "Récents", "recSub": "Les 50 derniers écoutés", "myPls": "Mes playlists", "playAll": "Tout lire", "rndBtn": "Aléatoire", "smPrivB": "Vous seul voyez ceci.", "smPriv": "C'est enregistré sur votre téléphone ; Prometeo n'envoie rien nulle part.", "topMonth": "Ce mois-ci", "topAll": "Toujours", "nTimes": "{0} fois", "tdToday": "Aujourd'hui", "tdYest": "Hier", "clearHist": "Effacer l'historique", "histCleared": "Historique effacé", "smHold": "Appui long sur un titre = le même menu que d’habitude", "topEmpty": "Rien ici pour l'instant : un titre compte quand il joue plus de 30 secondes.", "recEmpty": "Les derniers titres écoutés apparaissent ici (plus de 30 secondes)."});
+Object.assign(I18N.es,{"siOrig": "Nombre original", "cnT": "✨ Nombres limpios", "cnSub": "Esconde «(mp3.pm)» y otros agregados de páginas", "cnOrig": "Mostrar el nombre original en «Detalles»", "cnOrigSub": "siempre a la vista con ⋮ › ℹ️", "cnOnT": "✨ Nombres limpios", "cnOffT": "Nombres tal cual"});
+Object.assign(I18N.en,{"siOrig": "Original name", "cnT": "✨ Clean names", "cnSub": "Hides “(mp3.pm)” and other extras added by websites", "cnOrig": "Show the original name in “Info”", "cnOrigSub": "always available with ⋮ › ℹ️", "cnOnT": "✨ Clean names", "cnOffT": "Names as they are"});
+Object.assign(I18N.pt,{"siOrig": "Nome original", "cnT": "✨ Nomes limpos", "cnSub": "Esconde «(mp3.pm)» e outros acréscimos de sites", "cnOrig": "Mostrar o nome original em «Info»", "cnOrigSub": "sempre à vista com ⋮ › ℹ️", "cnOnT": "✨ Nomes limpos", "cnOffT": "Nomes como estão"});
+Object.assign(I18N.fr,{"siOrig": "Nom d'origine", "cnT": "✨ Noms propres", "cnSub": "Masque « (mp3.pm) » et autres ajouts des sites", "cnOrig": "Afficher le nom d'origine dans « Infos »", "cnOrigSub": "toujours visible avec ⋮ › ℹ️", "cnOnT": "✨ Noms propres", "cnOffT": "Noms tels quels"});
 Object.assign(I18N.es,{"lyrTime": "⏱ Letra", "lyrReset": "↺ Volver a 0", "lyrEarly": "−", "lyrLate": "+", "lyrChange": "Cambiar letra", "lyrRemove": "Quitar la letra elegida", "lyrRemoved": "📝 Letra quitada"});
 Object.assign(I18N.en,{"lyrTime": "⏱ Lyrics", "lyrReset": "↺ Back to 0", "lyrEarly": "−", "lyrLate": "+", "lyrChange": "Change lyrics", "lyrRemove": "Remove chosen lyrics", "lyrRemoved": "📝 Lyrics removed"});
 Object.assign(I18N.pt,{"lyrTime": "⏱ Letra", "lyrReset": "↺ Voltar a 0", "lyrEarly": "−", "lyrLate": "+", "lyrChange": "Trocar letra", "lyrRemove": "Tirar a letra escolhida", "lyrRemoved": "📝 Letra tirada"});
@@ -2782,9 +2895,12 @@ const SKIN_ORDER=['neon','fuego','pink','amatista','claro','esmeralda','bn'];
 let skin=store.get('skin','neon'); if(!SKINS[skin]) skin='neon';
 function applySkin(){
   document.documentElement.setAttribute('data-skin',skin); try{ widgetSync(); }catch(e){}
+  skinBgSync();
   const m=document.querySelector('meta[name=theme-color]'); if(m) m.setAttribute('content',SKINS[skin].bar);
   try{ const sb=window.StatusBar; if(sb){ sb.backgroundColorByHexString(SKINS[skin].bar); skin==='claro'? sb.styleDefault() : sb.styleLightContent(); } }catch(e){}
 }
+/* V51a-2 🐞: la parte nativa usa el fondo del skin mientras la página se redibuja (nunca blanco) */
+function skinBgSync(){ try{ if(!PM || !PM.setBg) return; const c=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(); if(c) PM.setBg(c).catch(()=>{}); }catch(e){} }
 applySkin();
 
 /* ================= ESTADO ================= */
@@ -2799,12 +2915,13 @@ let currentTab='ahora', openPl=null, dragging=false, pendingSeek=0, errStreak=0,
 /* ================= BASE DE DATOS ================= */
 function openDB(){
   return new Promise((res,rej)=>{
-    const r=indexedDB.open('PrometeoPlayerDB',3);
+    const r=indexedDB.open('PrometeoPlayerDB',4);   /* V51b: +imgs (logos GIF) */
     r.onupgradeneeded=e=>{ const d=e.target.result;
       if(!d.objectStoreNames.contains('songs')) d.createObjectStore('songs',{keyPath:'id'});
       if(!d.objectStoreNames.contains('playlists')) d.createObjectStore('playlists',{keyPath:'id'});
       if(!d.objectStoreNames.contains('audio')) d.createObjectStore('audio',{keyPath:'id'});
-      if(!d.objectStoreNames.contains('tv')) d.createObjectStore('tv',{keyPath:'id'}); };
+      if(!d.objectStoreNames.contains('tv')) d.createObjectStore('tv',{keyPath:'id'});
+      if(!d.objectStoreNames.contains('imgs')) d.createObjectStore('imgs',{keyPath:'id'}); };
     r.onblocked=()=>toast(t('closeOther'));
     r.onsuccess=()=>res(r.result);
     r.onerror=()=>rej(r.error);
@@ -2935,7 +3052,7 @@ async function deleteSong(id){
   const phone=s.mid!=null || !!s.uri;
   /* Las copias guardadas DENTRO de la app (versiones viejas) sí se borran de verdad: por eso se pregunta.
      Las canciones del teléfono solo se quitan de Prometeo (el archivo no se toca): al instante y con "Deshacer". */
-  if(!phone){ const yes=await confirmBox(t('delSongT'),t('delSongQ',s.name)); if(!yes) return; }
+  if(!phone){ const yes=await confirmBox(t('delSongT'),t('delSongQ',sName(s))); if(!yes) return; }
   const wasCurrent=id===currentId, wasPlaying=wasCurrent && !audio.paused;
   let nextId=null;
   if(wasCurrent){ const i=queue.indexOf(id); nextId=queue[i+1]||queue[i-1]||null; }
@@ -2951,7 +3068,7 @@ async function deleteSong(id){
   } else qPos=queue.indexOf(currentId);
   renderAll();
   if(!phone){ toast(t('songDeleted')); return; }
-  toastUndo(t('songRemoved',s.name), async()=>{
+  toastUndo(t('songRemoved',sName(s)), async()=>{
     unhide(hidKey(s));
     try{ await dbPut('songs',songRecord(s)); }catch(e){ toast(t('saveFail')); return; }
     if(!songById(s.id)) songs.push(s); sortSongs();
@@ -2975,21 +3092,21 @@ async function toggleFavSong(id){
   if(queueSource.type==='pl' && queueSource.id===p.id) buildQueue();
   renderPlaylists(); if(openPl===p.id) renderPlDetail(); renderQueue();
   try{ widgetSync(); }catch(e){}
-  toast(t(on?'favSongOn':'favSongOff',s.name)); return on;
+  toast(t(on?'favSongOn':'favSongOff',sName(s))); return on;
 }
 function playNextSong(id){
   const s=songById(id); if(!s) return;
   if(!currentId || !queue.length || qPos<0){ playFrom({type:'lib'},id); return; }
   if(id===currentId){ toast(t('smIsNow')); return; }
   const i=queue.indexOf(id); if(i>=0){ queue.splice(i,1); if(i<qPos) qPos--; }
-  queue.splice(qPos+1,0,id); renderQueue(); toast(t('nextUp',s.name));
+  queue.splice(qPos+1,0,id); renderQueue(); toast(t('nextUp',sName(s)));
 }
 function songInfo(s){
   const ext=(String(s.fileName||'').split('.').pop()||'').toUpperCase();
   const dur=s.id===currentId && isFinite(audio.duration) && audio.duration>0? fmt(audio.duration) : (s.dur? fmtDur(s.dur) : '');
   modal('ℹ️ '+t('smInfoT'),b=>{
     const tb=el('div','info-tbl');
-    [['siTitle',s.title||s.name],['siArtist',s.artist],['siAlbum',s.album],['siDur',dur],['siFormat',ext],['siSize',s.size? fmtSize(s.size) : ''],['siFolder',s.folder? String(s.folder).replace(/\/$/,'') : ''],['siFile',s.fileName]].forEach(([k,v])=>{
+    [['siTitle',s.title? (cleanOn()? cleanTitle(s.title) : s.title) : sName(s)],...((cleanOn() && store.get('cleanOrig',true)!==false && sName(s)!==s.name)? [['siOrig',s.name]] : []),['siArtist',s.artist],['siAlbum',s.album],['siDur',dur],['siFormat',ext],['siSize',s.size? fmtSize(s.size) : ''],['siFolder',s.folder? String(s.folder).replace(/\/$/,'') : ''],['siFile',s.fileName]].forEach(([k,v])=>{
       if(!v) return; const r=el('div','it-row'); r.appendChild(el('span',null,t(k))); r.appendChild(el('b',null,String(v))); tb.appendChild(r); });
     b.appendChild(tb);
   },[[t('close'),()=>null,'btn-ok']]);
@@ -3001,7 +3118,7 @@ function shareSong(s){
 async function openSongMenu(s, ctx){
   ctx=ctx||{}; s=songById(s.id)||s;
   const tmp=!!s.temp, priv=!!s.priv, phone=s.mid!=null || !!s.uri, fav=isFavSong(s.id), full=!tmp && !priv;
-  const r=await modal(s.name,(b,close)=>{
+  const r=await modal(sName(s),(b,close)=>{
     b.appendChild(el('p','m-sub',[s.artist, s.dur? fmtDur(s.dur) : ''].filter(Boolean).join(' · ') || s.fileName || ''));
     const it=(ic,k,v,cls)=>{ const bt=el('button','m-item'+(cls?' '+cls:''),ic+'  '+t(k)); bt.onclick=()=>close(v); b.appendChild(bt); };
     it('▶','smPlay','play');
@@ -3459,14 +3576,14 @@ function loadById(id,autoplay,seek,dir){
   try{ if(xfEl && !xfInner && !xfManGo) xfStop(); }catch(e){}   /* elegir otra o ⏮/⏭ durante un fundido = al instante (o fundido corto, v48e) */
   if(s.broken && isRemVol(s.vol) && !volMounted(s.vol) && (s.mid!=null || s.uri)){
     /* está en una tarjeta que no está conectada: no se intenta abrir */
-    if(dir){ toast(t('sdSkipped',s.name)); skipFrom(id, dir, autoplay); return; }
+    if(dir){ toast(t('sdSkipped',sName(s))); skipFrom(id, dir, autoplay); return; }
     /* tocada a propósito: queda elegida pero sin audio (nada suena con un título que no es) */
     if(radioId) stopRadio(true);
     ++loadSeq; stopAudio(); curBlob=null; posFor=null; clearCover(); abClear(); qDropFlush(id);
     currentId=id; qPos=queue.indexOf(id); if(qPos<0){ buildQueue(); qPos=queue.indexOf(id); }
     progress.value=0; setFill(0); $('tCur').textContent='0:00'; $('tDur').textContent='0:00';
     updateNowText(); markCurrent(); updateMini(); setPlayIcon();
-    toast(t('sdOffT',s.name));
+    toast(t('sdOffT',sName(s)));
     return;
   }
   if(radioId) stopRadio(true);
@@ -3505,7 +3622,7 @@ function loadById(id,autoplay,seek,dir){
     /* v42: se descarga el audio anterior, así nunca suena una canción con el título de otra */
     stopAudio(); curBlob=null; posFor=null;
     s.broken=true; renderLib();
-    toast(t((s.mid!=null||s.uri)? (isRemVol(s.vol) && !volMounted(s.vol)? 'sdSkipped' : 'missing') : 'broken',s.name));
+    toast(t((s.mid!=null||s.uri)? (isRemVol(s.vol) && !volMounted(s.vol)? 'sdSkipped' : 'missing') : 'broken',sName(s)));
     if(autoplay && queue.length>1) setTimeout(()=>{ if(seq===loadSeq) skipFrom(id, dir||1, true); },900);
     else setPlayIcon();
   });
@@ -3687,7 +3804,8 @@ function songRow(s, onPlay, btns, ctx){
   const r=el('div','song-item'+(s.id===currentId?' current':'')); r.dataset.id=s.id;
   onLongPress(r,()=>{ if(ctx && ctx.queue){ if(qSelMode) qSelToggle(s.id); else qSelStart(s.id); return; }   /* v48c: en la Cola → ☑ seleccionar varias */
     if(selMode && r.classList.contains('sel-row')) selToggle(s.id); else openSongMenu(s,Object.assign({onPlay},ctx||{})); });   /* v47: mantener presionada → menú (v48b: en selección, marca) */
-  const info=el('div','song-info'); info.appendChild(el('b',null,s.name)); info.appendChild(el('small',null,s.srv? srvSubLine(s) : s.broken? brokenText(s) : (s.artist? s.artist+' • '+s.fileName : s.fileName)));   /* v49-4 (#32): ☁️ como en el álbum */
+  const sp=sParts(s), sa=sp.a;   /* V51a ✨ */
+  const info=el('div','song-info'); info.appendChild(el('b',null,sp.t)); info.appendChild(el('small',null,s.srv? srvSubLine(s) : s.broken? brokenText(s) : (cleanOn()? (sa || s.fileName) : (sa? sa+' • '+s.fileName : s.fileName))));   /* V51a ✨: con nombres limpios, debajo solo el artista (como el boceto) */   /* v49-4 (#32): ☁️ como en el álbum */
   info.onclick=onPlay; r.appendChild(info);
   (btns||[]).forEach(([ic,title,fn,cls])=>{ const b=el('button','icon-btn'+(cls?' '+cls:''),ic); b.title=title; b.onclick=e=>{ e.stopPropagation(); fn(); }; r.appendChild(b); });
   return r;
@@ -3808,7 +3926,7 @@ let srchCat='all', srchVLoading=false;
 function normQ(x){ return String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''); }
 function searchAll(q){
   const has=x=>!!x && normQ(x).includes(q);
-  const song=musicSongs().filter(s=>has(s.name)||has(s.fileName)||has(s.artist)||has(s.album));
+  const song=musicSongs().filter(s=>has(s.name)||has(sName(s))||has(s.fileName)||has(s.artist)||has(s.album));
   const radio=radios.filter(st=>has(st.name));
   const tv=[], seen=new Set();
   tvLists.forEach(L=>{ if(L.locked) return; L.channels.forEach(ch=>{ if(ch.lk || ch.missing || seen.has(ch.u)) return; if(has(ch.n)||has(ch.g)){ seen.add(ch.u); tv.push({ch,L}); } }); });
@@ -3897,12 +4015,14 @@ function playPl(p, rnd){
   if(rnd) toast(t('plRndToast',plName(p)));
 }
 function openPlDetail(id){ openPl=id; $('plIndex').classList.add('hidden'); $('plDetail').classList.remove('hidden'); renderPlDetail(); window.scrollTo(0,0); }
-function closePlDetail(){ openPl=null; $('plDetail').classList.add('hidden'); $('plIndex').classList.remove('hidden'); }
+function closePlDetail(){ openPl=null; plOrdMode=false; $('plDetail').classList.add('hidden'); $('plIndex').classList.remove('hidden'); }
 function renderPlDetail(){
-  if(String(openPl).startsWith('smart:')){ renderSmartDetail(String(openPl).slice(6)); return; }   /* v48 */
+  if(String(openPl).startsWith('smart:')){ $('plOrdRow').classList.add('hidden'); plOrdMode=false; renderSmartDetail(String(openPl).slice(6)); return; }   /* v48 */
   $('btnPlPlay').textContent=t('plInOrder'); $('btnPlShuf').textContent=t('plRnd'); $('btnPlRename').classList.remove('hidden');
   const p=plById(openPl); if(!p){ closePlDetail(); return; }
   const ids=p.songIds.filter(id=>songById(id));
+  if(ids.length<2) plOrdMode=false;
+  $('plOrdRow').classList.toggle('hidden',ids.length<2); $('btnPlOrd').classList.toggle('on',plOrdMode); $('btnPlOrd').textContent=t(plOrdMode?'qOrdDone':'qOrd');
   $('plName').textContent=plName(p); $('plCount').textContent=nSongs(ids.length);
   const c=$('plSongs'); c.textContent='';
   /* v48e: 📁 carpeta-playlist: «Seguir la carpeta» (teléfono: prendido de fábrica · tarjeta SD/USB: apagado) */
@@ -3916,7 +4036,9 @@ function renderPlDetail(){
   ids.forEach(id=>{ const s=songById(id);
     const row=songRow(s,()=>{ playFrom({type:'pl',id:p.id},id); switchTab('ahora'); },[['✕',t('removeFromPl'),()=>removeFromPl(p,id),'del']],{pl:p});
     if(dir){ const tg=el('span','fp-tag'+(dir.has(id)?'':' mine'),dir.has(id)? '📁' : '➕ '+t('fpMine')); tg.title=t(dir.has(id)?'fpFromDir':'fpMineT'); row.insertBefore(tg,row.children[1]||null); }
+    if(plOrdMode){ const hd=el('span','s-drag','≡'); row.insertBefore(hd,row.firstChild); dragReorder(hd,row,c,(from,to)=>plMoveIdx(p,ids,from,to),'.song-item[data-id]'); }
     c.appendChild(row); });
+  if(plOrdMode) c.insertBefore(el('div','ord-hint',t('qOrdHint')),c.querySelector('.song-item'));
 }
 /* v45: en "Ahora", mientras suena una emisora, abajo salen las emisoras (con Todas · Favoritas · tus listas) */
 let qRadioMode=false;
@@ -3936,15 +4058,22 @@ function renderQueue(){
   carHint();   /* v48c: la cola cambió */
   qRadioMode=nowRadioMode();
   $('queueTitle').textContent=qRadioMode? '📻 '+t('nowStations') : t('queue');
-  if(qRadioMode){ if(qSelMode) qSelEnd(true); renderNowRadio(); return; }
+  const ob=$('btnQOrd');
+  if(qRadioMode){ if(qSelMode) qSelEnd(true); qOrdMode=false; ob.classList.add('hidden'); renderNowRadio(); return; }
   $('nowRadioChips').classList.add('hidden');
   const c=$('queueList'); c.textContent='';
   const vq=qVisible();
+  if(vq.length<2 || qSelMode) qOrdMode=false;
+  ob.classList.toggle('hidden',vq.length<2 || qSelMode); ob.classList.toggle('on',qOrdMode); ob.textContent=t(qOrdMode?'qOrdDone':'qOrd');
   $('queueInfo').textContent=sourceName()+' • '+vq.length+(shuffle?' • 🔀':'');
   document.getElementById('view-ahora').classList.toggle('qsel-mode',qSelMode);
   if(!vq.length){ if(qSelMode) qSelEnd(true); qSelCleanup(); c.appendChild(el('div','empty',t('queueEmpty'))); return; }
   const frag=document.createDocumentFragment();
-  vq.slice(0,300).forEach(id=>{ const s=songById(id); if(s) frag.appendChild(songRow(s,()=>loadById(id,true),null,{queue:true})); });
+  if(qOrdMode) frag.appendChild(el('div','ord-hint',t('qOrdHint')));
+  vq.slice(0,300).forEach(id=>{ const s=songById(id); if(!s) return;
+    const r=songRow(s,()=>loadById(id,true),qSelMode? null : [['⋮',t('qmNext'),()=>qRowMenu(s),'q-more']],{queue:true});   /* V51b ⋮ */
+    if(qOrdMode){ const hd=el('span','s-drag','≡'); r.insertBefore(hd,r.firstChild); dragReorder(hd,r,c,(from,to)=>qMoveIdx(from,to),'.song-item[data-id]'); }
+    frag.appendChild(r); });
   if(vq.length>300) frag.appendChild(el('div','empty',t('andMore',vq.length-300)));
   c.appendChild(frag);
   if(qSelMode) qSelDecorate(c, vq.slice(0,300)); else qSelCleanup();
@@ -3956,8 +4085,8 @@ function updateNowText(){
   if(radioId){ updateRadioText(); return; }
   widgetSync();
   const s=currentId && songById(currentId); if(!s) return;
-  $('curTitle').textContent=s.name;
-  $('curArtist').textContent=[s.artist,s.album].filter(Boolean).join(' · ');
+  const sp=sParts(s); $('curTitle').textContent=sp.t;   /* V51a ✨ */
+  $('curArtist').textContent=[sp.a,s.album].filter(Boolean).join(' · ');
   $('curSub').textContent=sourceName()+' • '+t('ofN',qPos+1,queue.length-(qDrop && queue.includes(qDrop)? 1 : 0))+(isBook(s)? ' · '+bookIc(s)+' '+t('bkTag') : '');
   if(s.srv){ const sv=srvById(s.srv); $('curSub').textContent='☁️ '+t('srvFrom',sv? sv.name : '☁️')+' • '+t('ofN',qPos+1,queue.length); }
   try{ renderBookUi(); }catch(e){}
@@ -3971,7 +4100,7 @@ function updateMini(){
   const s=currentId && songById(currentId);
   const show=!!s && currentTab!=='ahora';
   $('mini').classList.toggle('hidden',!show); document.body.classList.toggle('has-mini',show);
-  if(s) $('miniTitle').textContent=s.name;
+  if(s) $('miniTitle').textContent=sParts(s).t;
 }
 function applyModeButtons(){ try{ widgetSync(); }catch(e){}
   const r=$('btnRepeat'); r.textContent=t('mode'+repeatMode); r.classList.toggle('on',repeatMode!==0);
@@ -4047,7 +4176,7 @@ function ensureGraph(){
     freq=new Uint8Array(an.frequencyBinCount); wave=new Uint8Array(an.fftSize);
   }catch(e){ an=null; }
 }
-function setVisual(m){ vMode=m; store.set('vmode',m); applyModeButtons(); embers=[];
+function setVisual(m){ vMode=m; store.set('vmode',m); applyModeButtons(); embers=[]; try{ const vb=$('vbox'), was=vb.classList.contains('viz-off'); renderNowView(); if(was!==vb.classList.contains('viz-off')) sizeCanvas(); }catch(e){}
   if(m!=='off' && !audio.paused){ ensureGraph(); if(actx && actx.state==='suspended') actx.resume().catch(()=>{}); } }
 function fillRound(x,y,w,h,r){ ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(x,y,w,h,r); else ctx.rect(x,y,w,h); ctx.fill(); }
 function drawIdle(text){
@@ -4163,6 +4292,9 @@ function onBack(){
   if(currentTab==='playlists' && openPl){ closePlDetail(); return; }
   if(tvInlineCh && currentTab==='radio' && tvPane==='tv'){ closeTvInline(); return; }
   if(currentTab!=='ahora'){ switchTab('ahora'); return; }
+  /* V51b-2 (opción B): en «Ahora», Atrás SIEMPRE manda Prometeo atrás (como Inicio) y lo que suena sigue sonando.
+     Para cerrarlo de verdad: deslizarlo en Recientes. (Antes se cerraba y cortaba la música.) */
+  if(PM && PM.toBack){ PM.toBack().catch(()=>{ if(navigator.app && navigator.app.exitApp) navigator.app.exitApp(); }); return; }
   const bm=bgPlugin();
   if(bm && !audio.paused){ try{ bm.moveToBackground(); return; }catch(e){} }
   if(navigator.app && navigator.app.exitApp) navigator.app.exitApp();
@@ -4178,7 +4310,7 @@ document.addEventListener('deviceready',()=>{
     }catch(e){}
   }
   document.addEventListener('backbutton',onBack,false);
-  if(window.PrometeoMusic){ PM=window.PrometeoMusic; document.body.classList.add('native'); if(PM.onRadio) PM.onRadio(onRadioNative); if(PM.onTv) PM.onTv(onTvEvent); castInit(); eqSync(); translateStatic(); renderLib(); nativeStart(); }
+  if(window.PrometeoMusic){ PM=window.PrometeoMusic; document.body.classList.add('native'); skinBgSync(); if(PM.onRadio) PM.onRadio(onRadioNative); if(PM.onTv) PM.onTv(onTvEvent); castInit(); eqSync(); translateStatic(); renderLib(); nativeStart(); }
 },false);
 
 /* ================= PORTADA, ARTISTA Y ÁLBUM DESDE EL ARCHIVO (v41) =================
@@ -4305,7 +4437,29 @@ async function readTags(b){
   ['artist','album','title'].forEach(k=>{ if(out[k]) out[k]=String(out[k]).replace(/\u0000/g,'').trim().slice(0,120); });
   return out;
 }
+/* ================= V51b · 🖼️ GIF QUE SE MUEVEN =================
+   Portada GIF (la que trae la canción): se mueve solo en grande («Ahora» vista Portada) y en el TV con la pantalla de Prometeo
+   (al TV va tal cual si pesa ≤ 2 MB; si no, quieta). Reproductor chiquito, listas, notificación, bloqueo, carro y widgets: quieta.
+   Logo de emisora GIF: ≤ 2 MB se mueve (solo la emisora que SUENA); > 2 MB se guarda quieto con aviso (opción A).
+   «Quitar animaciones» de Android → todo quieto. */
+const GIF_MAX=2000000;   /* V51b-2: 2 MB contados como el teléfono (1 MB = 1.000.000) */
+function reduceMotion(){ try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } }
+function gifAnimated(buf){ try{ const b=buf instanceof Uint8Array? buf : new Uint8Array(buf);
+  if(b.length<16 || b[0]!==0x47 || b[1]!==0x49 || b[2]!==0x46) return false;
+  let n=0; for(let i=13;i<b.length-3;i++){ if(b[i]===0x21 && b[i+1]===0xF9 && b[i+2]===0x04 && ++n>1) return true; } }catch(e){} return false; }
+/* primer cuadro como foto quieta (JPEG) */
+function stillOf(src, S){ return new Promise(res=>{ const img=new Image(); img.onload=()=>{ try{ const w=img.naturalWidth, h=img.naturalHeight, k=S? Math.min(1,S/Math.max(w,h)) : 1;
+  const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k)); c.getContext('2d').drawImage(img,0,0,c.width,c.height); res(c.toDataURL('image/jpeg',0.85)); }catch(e){ res(''); } };
+  img.onerror=()=>res(''); img.src=src; }); }
+function b64Of(blob){ return new Promise(res=>{ try{ const r=new FileReader(); r.onload=()=>res(String(r.result||'').split(',')[1]||''); r.onerror=()=>res(''); r.readAsDataURL(blob); }catch(e){ res(''); } }); }
+function gifMb(n){ return (n/1000000).toFixed(1).replace('.',(LANG==='en'?'.':',')); }
+/* aviso chiquito con la imagen al lado (opción A, 3 s) */
+function toastImg(src, msg, ms){ const t0=$('toast'); t0.textContent=''; t0.classList.add('toast-img');
+  if(src){ const im=document.createElement('img'); im.src=src; im.alt=''; t0.appendChild(im); } t0.appendChild(el('span',null,msg));
+  t0.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>{ t0.classList.remove('show'); setTimeout(()=>t0.classList.remove('toast-img'),300); },ms||3000); }
+let coverAnim=null;   /* {id, blob, size} de la portada GIF que suena */
 function clearCover(){
+  coverAnim=null; $('vbox').classList.remove('gif-on');
   const had=$('vbox').classList.contains('has-cover');
   $('vbox').classList.remove('has-cover'); $('mini').classList.remove('has-cover'); if(had) sizeCanvas();
   $('coverImg').removeAttribute('src'); $('miniCover').removeAttribute('src');
@@ -4321,11 +4475,14 @@ async function showCoverFor(s,b,seq){
   if(changed){ try{ await dbPut('songs',songRecord(s)); }catch(e){} updateNowText(); renderLib(); if(currentTab==='buscar') renderSearch(); }
   if(tg.pic){
     clearCover();
-    coverType=tg.picMime; coverUrl=URL.createObjectURL(new Blob([tg.pic],{type:coverType})); coverFor=s.id;
+    coverType=tg.picMime; const cb=new Blob([tg.pic],{type:coverType}); coverUrl=URL.createObjectURL(cb); coverFor=s.id;
+    const anim=/gif/i.test(coverType||'') && gifAnimated(tg.pic);   /* V51b: portada GIF */
+    if(anim) coverAnim={id:s.id, blob:cb, size:cb.size};
     const img=$('coverImg');
-    img.onload=()=>{ if(coverFor!==s.id) return; $('vbox').classList.add('has-cover'); $('mini').classList.add('has-cover'); sizeCanvas(); sendCar(s); castArtArrived(); };
+    img.onload=()=>{ if(coverFor!==s.id) return; $('vbox').classList.add('has-cover'); $('vbox').classList.toggle('gif-on',!!anim && !reduceMotion()); $('mini').classList.add('has-cover'); sizeCanvas(); sendCar(s); castArtArrived(); };
     img.onerror=()=>{ if(coverFor===s.id) clearCover(); };
-    img.src=coverUrl; $('miniCover').src=coverUrl;
+    if(anim){ const u0=coverUrl; stillOf(u0,240).then(st=>{ if(coverFor!==s.id || !st) return; $('miniCover').src=st; if(reduceMotion()) img.src=st; else img.src=u0; }); }
+    else { img.src=coverUrl; $('miniCover').src=coverUrl; }
   } else if(s.srv && s.cover){ srvCoverFor(s, seq); return; }   /* v49-4 (#28) */
   updateMediaSession(s);
 }
@@ -4336,6 +4493,7 @@ async function showCoverFor(s,b,seq){
 const radioAudio=$('radioAudio');
 const ST_COLORS=['#00e5ff','#ff7a1a','#b388ff','#ff6fb1','#2ee88a','#ffd23f'];
 let radios=store.get('radios',[]); if(!Array.isArray(radios)) radios=[];
+let castSongFor=null;   /* V51: para anotar en 🩺 una sola vez por emisora si manda la canción */
 let radioId=null, radioStart=0, radioTick=null, radioState='', nrState='', radioNowTitle='';
 /* En la app, la radio suena con ExoPlayer (más compatible). En la web, con el <audio> de la página. */
 const NR=()=>!!(PM && PM.radioPlay);
@@ -4353,14 +4511,14 @@ function startStream(url){
 function onRadioNative(ev){
   if(!radioId || !ev) return;
   if(ev.type==='state'){ nrState=ev.value; if(ev.value==='online' && !radioStart) radioStart=Date.now(); setRadioState(ev.value); setPlayIcon(); carState(); }
-  else if(ev.type==='title'){ radioNowTitle=String(ev.value||'').trim(); $('radioNow').textContent=''; if(radioId) $('curSub').textContent=radioSubText(); sendCarRadio(); }
+  else if(ev.type==='title'){ const st0=stationById(radioId); radioNowTitle=radioSongClean(ev.value,[st0 && st0.name]); $('radioNow').textContent=''; if(radioId) $('curSub').textContent=radioSubText(); sendCarRadio(); }
   else if(ev.type==='error'){ nrState='paused'; setRadioState('paused'); setPlayIcon(); carState(); const st=stationById(radioId); toast(navigator.onLine===false? t('noNet') : t('radioFail',st? st.name : '')); }
 }
 const stationById=id=> id===TVA? tvAudioStation() : radios.find(r=>r.id===id);
 function saveRadios(){ store.set('radios',radios); widgetSync(); }
 function stInitials(n){ const w=String(n||'').trim().split(/\s+/).filter(x=>/^\p{L}/u.test(x));
   if(w.length>1) return (w[0][0]+w[1][0]).toUpperCase(); if(w.length) return w[0].slice(0,2).toUpperCase(); return '📻'; }
-function stTile(st){ if(st.logo){ const d=el('div','st-tile has-logo'); d.style.backgroundImage='url('+st.logo+')'; return d; } const d=el('div','st-tile',stInitials(st.name)); d.style.background='linear-gradient(135deg,'+st.color+',rgba(0,0,0,.55))'; return d; }
+function stTile(st){ if(st.logo){ const d=el('div','st-tile has-logo'); const g=st.id===radioId? stGifUrl(st) : ''; d.style.backgroundImage='url('+(g||st.logo)+')'; return d; }   /* V51b: solo la emisora que suena se mueve */ const d=el('div','st-tile',stInitials(st.name)); d.style.background='linear-gradient(135deg,'+st.color+',rgba(0,0,0,.55))'; return d; }
 function stTileDataURL(st){
   if(st.logo) return st.logo;
   const c=document.createElement('canvas'); c.width=c.height=320; const g=c.getContext('2d');
@@ -4446,9 +4604,9 @@ async function editStation(st){
     b.appendChild(el('p','privacy-small',t('noHost')));
   },[]);
   if(!res) return;
-  if(st){ st.name=res.name; const changed=st.url!==res.url; st.url=res.url; if(res.logo) st.logo=res.logo; else delete st.logo; saveRadios();
+  if(st){ st.name=res.name; const changed=st.url!==res.url; st.url=res.url; if(res.logo) st.logo=res.logo; else delete st.logo; await stGifSave(st); saveRadios();
     if(st.id===radioId){ if(changed) playRadio(st.id); else { updateRadioText(); showStationTile(st); } } }
-  else { const ns={id:'r'+uid(), name:res.name, url:res.url, color:ST_COLORS[radios.length%ST_COLORS.length]}; if(res.logo) ns.logo=res.logo; radios.push(ns); saveRadios(); }
+  else { const ns={id:'r'+uid(), name:res.name, url:res.url, color:ST_COLORS[radios.length%ST_COLORS.length]}; if(res.logo) ns.logo=res.logo; radios.push(ns); await stGifSave(ns); saveRadios(); }
   renderRadio(); toast(t('stationSaved'));
 }
 async function deleteStation(st){
@@ -4460,9 +4618,9 @@ async function deleteStation(st){
   renderRadio(); toast(t('stationDel'));
 }
 function showStationTile(st){
-  clearCover(); const u=stTileDataURL(st); coverFor='radio';
+  clearCover(); const u0=stTileDataURL(st), g=stGifUrl(st), u=g||u0; coverFor='radio';   /* V51b: logo GIF grande en «Ahora»; el chiquito, quieto */
   const img=$('coverImg'); img.onload=()=>{ if(!radioId) return; $('vbox').classList.add('has-cover'); $('mini').classList.add('has-cover'); sizeCanvas(); sendCarRadio(); };
-  img.src=u; $('miniCover').src=u;
+  img.src=u; $('miniCover').src=u0; $('vbox').classList.toggle('gif-on',!!g);
 }
 function updateRadioText(){ widgetSync();
   const st=stationById(radioId); if(!st) return;
@@ -5123,8 +5281,8 @@ function carCoverB64(s){
 function carMeta(s){
   /* Audio privado: en la pantalla de bloqueo, la notificación y el carro no se muestra el nombre ni quién lo mandó */
   if(s.priv) return {title:t('privSrc'), artist:'', album:'Prometeo Player'};
-  let title=s.title||s.name, artist=s.artist||'';
-  if(!artist){ const m=String(s.name||'').match(/^\s*(.+?)\s+[-–—]\s+(.+)$/); if(m){ artist=m[1].trim(); if(!s.title) title=m[2].trim(); } }
+  let title=s.title? (cleanOn()? cleanTitle(s.title) : s.title) : sName(s), artist=realArtist(s.artist);   /* V51a ✨ */
+  if(!artist){ const m=sName(s).match(/^\s*(.+?)\s+[-–—]\s+(.+)$/); if(m){ artist=m[1].trim(); if(!s.title) title=m[2].trim(); } }
   return {title, artist, album:s.album||sourceName()};
 }
 function sendCar(s){
@@ -5164,7 +5322,7 @@ function widgetData(){
   const st=radioId && stationById(radioId);
   if(radioId){ d.kind='radio'; d.r={id:String(radioId), name:st? st.name : 'Radio', song:radioNowTitle||'', on:!radioPaused(), conn:!radioPaused() && nrState!=='online', fav:!!(st && st.fav), logo:st && st.logo && st.logo.length<40000? st.logo : ''}; }
   else { const s=currentId && songById(currentId);
-    if(s){ d.kind='music'; d.m={t:s.name, a:s.artist||'', on:castOn && castKind==='music'? !!castPlaying : !audio.paused, pos:Math.round((audio.currentTime||0)*1000), dur:isFinite(audio.duration)&&audio.duration>0? Math.round(audio.duration*1000) : (+s.dur||0), fav:isFavSong(s.id), shuf:!!shuffle}; } }
+    if(s){ d.kind='music'; d.m={t:carMeta(s).title, a:carMeta(s).artist||'', on:castOn && castKind==='music'? !!castPlaying : !audio.paused, pos:Math.round((audio.currentTime||0)*1000), dur:isFinite(audio.duration)&&audio.duration>0? Math.round(audio.duration*1000) : (+s.dur||0), fav:isFavSong(s.id), shuf:!!shuffle}; } }
   d.st=widgetStations().map(r=>({id:String(r.id), n:r.name, ab:stAbbr(r.name), logo:r.logo && r.logo.length<40000? r.logo : ''}));
   /* los logos solo viajan cuando cambian (cada 5 s se manda lo demás) */
   const sig=d.st.map(x=>x.id+':'+x.logo.length).join('|')+'#'+(d.r? d.r.id+':'+d.r.logo.length : '');
@@ -5259,6 +5417,24 @@ try{ const la=JSON.parse(localStorage.getItem('prometeo_alive')||'null'); if(la 
 setInterval(()=>{ try{ let p=true; try{ p=radioId? radioPaused() : audio.paused; }catch(e){} localStorage.setItem('prometeo_alive',JSON.stringify({at:Date.now(), r:!!radioId, m:!radioId && !!currentId, p})); }catch(e){} },20000);
 window.scrLog=[]; try{ window.scrLog=JSON.parse(localStorage.getItem('prometeo_scrLog')||'[]')||[]; }catch(e){ window.scrLog=[]; }
 function scrNote(x){ const d=new Date(); const scrLog=window.scrLog; scrLog.push((d.getMonth()+1)+'/'+d.getDate()+' '+d.toTimeString().slice(0,8)+' '+x); while(scrLog.length>20) scrLog.shift(); try{ localStorage.setItem('prometeo_scrLog',JSON.stringify(scrLog)); }catch(e){} }
+/* V51a-2 🩺 #33 · cada vuelta a Prometeo: tiempo atrás · qué sonaba · memoria que pidió Android · si se vio sola o hubo que redibujar */
+window.__pmFrameOk=false; try{ requestAnimationFrame(()=>requestAnimationFrame(()=>{ window.__pmFrameOk=true; })); }catch(e){}
+window.__pmBgAt=0; let bgWhat='';
+function playingWhat(){ try{ if(castOn) return '📺 TV'; if(radioId) return radioPaused()? '📻 radio (en pausa)' : '📻 radio';
+  const s=currentId && (songById(currentId)||srvSong(currentId)); if(audio.paused) return 'nada'; if(!s) return '🎵 música'; return s.srv? '☁️ servidor' : s.mid==null && !s.uri? '🎵 copia interna' : '🎵 teléfono'; }catch(e){ return '?'; } }
+function awayTxt(ms){ const m=Math.round(ms/60000); return m<1? Math.max(1,Math.round(ms/1000))+' s atrás' : m<60? m+' min atrás' : Math.floor(m/60)+' h '+(m%60)+' min atrás'; }
+function memTxt(l){ return l>=80? 'mucha' : l>=60? 'media' : l>=40? 'poca' : 'nada'; }
+let backPend=null; window.__pmPlaying=playingWhat;
+window.__pmBack=function(lvl,cov){ const bgAt=window.__pmBgAt, away=bgAt? Date.now()-bgAt : 0;
+  backPend=(away? awayTxt(away) : '?')+' · sonaba '+(bgWhat||'?')+' · Android pidió memoria: '+memTxt(+lvl||0);
+  if(!cov){ scrNote(backPend+' · se vio sola ✓'); backPend=null; } return 1; };
+window.__pmBackDrawn=function(ms){ if(backPend){ scrNote(backPend+' · se redibujó ✓ '+(ms/1000).toFixed(1).replace('.',',')+' s'); backPend=null; } return 1; };
+/* V51a-2 ② · con Prometeo atrás se suelta el lienzo del visualizador (Android le quita menos); al volver aparece con fundido */
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){ window.__pmBgAt=Date.now(); bgWhat=playingWhat();
+    try{ canvas.width=1; canvas.height=1; W=0; H=0; if(typeof embers!=='undefined') embers.length=0; canvas.classList.remove('viz-in'); }catch(e){} }
+  else { try{ canvas.classList.remove('viz-in'); void canvas.offsetWidth; canvas.classList.add('viz-in'); }catch(e){} }
+});
 window.__pmFrameStart=function(){ window.__pmFrameOk=false; try{ requestAnimationFrame(()=>requestAnimationFrame(()=>{ window.__pmFrameOk=true; })); }catch(e){ window.__pmFrameOk=true; } return 1; };
 window.__pmFramed=function(){ if(window.__pmFrameOk) return 1; let busy=false; try{ busy=(!audio.paused) || !!radioId || !!castOn; }catch(e){} return busy? 2 : 0; };
 window.__pmRepaint=function(n){ try{ const b=document.body; b.style.transform='translateZ(0)'; void b.offsetHeight; requestAnimationFrame(()=>{ b.style.transform=''; }); }catch(e){}
@@ -6735,6 +6911,14 @@ function openSkins(){
     SKIN_ORDER.forEach(k=>b.appendChild(optRow(k===skin, skinPreview(k), t('sk_'+k), t('sk_'+k+'_d'), ()=>{
       skin=k; store.set('skin',k); applySkin(); embers=[]; close(null); toast(t('skinSet',t('sk_'+k)));
     })));
+    /* V51a ✨ Nombres limpios (prendido de fábrica) */
+    const cn=el('div','bk-box cn-box');
+    const row=(key,tit,sub,def,fn)=>{ const r=el('div','bk-auto'); const tx=el('div'); tx.appendChild(el('b',null,tit)); tx.appendChild(el('small',null,sub)); r.appendChild(tx);
+      const sw=el('button','sw'+(store.get(key,def)!==false?' on':'')); sw.setAttribute('role','switch'); sw.setAttribute('aria-label',tit);
+      sw.onclick=()=>{ const v=store.get(key,def)===false; store.set(key,v); sw.classList.toggle('on',v); fn(v); }; r.appendChild(sw); return r; };
+    cn.appendChild(row('cleanNames',t('cnT'),t('cnSub'),true,v=>{ cleanNamesChanged(); toast(t(v?'cnOnT':'cnOffT')); }));
+    cn.appendChild(row('cleanOrig',t('cnOrig'),t('cnOrigSub'),true,()=>{}));
+    b.appendChild(cn);
   },[[t('close'),()=>null,'btn-pill']]);
 }
 function applyLang(){
@@ -7054,6 +7238,7 @@ function castSong(s,posSec,autoplay){
 let castArtSeq=0;
 async function castArtForSong(s){
   if(!s || s.priv) return '';
+  if(coverAnim && coverAnim.id===s.id && coverAnim.size<=GIF_MAX && !reduceMotion()){ const g=await b64Of(coverAnim.blob); if(g) return g; }   /* V51b: la portada GIF se mueve en el TV */
   const ready=carCoverB64(s); if(ready) return ready;
   const work=(async()=>{
     const b=await songBlob(s); const tg=await readTags(b); if(!tg || !tg.pic) return '';
@@ -7085,7 +7270,8 @@ function castRadio(url, st, plain){
     PM.castCmd('stop').catch(()=>{}); castBuf=false; onRadioNative({type:'error',value:'cast'}); castRender(); };
   req=castWatch('radio', true, fail);
   castLog('📻 '+(st.name||'')+(plain? ' (chorro)' : ''));
-  PM.castLoad({kind:'radio', url, relay:true, plain:!!plain, req, title:st.name||'Prometeo Radio', artist:st.tv? t('tvAudioCar') : t('radioLiveCar'), art:(st.logo && !st.priv && !st.lk && /^data:image\//.test(st.logo))? st.logo : '', cd:castCd('radio',{sub:(st.priv||st.lk)? '' : (st.country||st.genre||'')})})   /* v49-5 (#35) */.catch(e=>{ castWatchDone(); castErr(e); castBuf=false; onRadioNative({type:'state',value:'paused'}); castRender(); });
+  castSongFor=null;
+  PM.castLoad({kind:'radio', url, relay:true, plain:!!plain, req, icy:!(st.priv || st.lk || st.tv), title:st.name||'Prometeo Radio', artist:st.tv? t('tvAudioCar') : t('radioLiveCar'), art:(st.logo && !st.priv && !st.lk && /^data:image\//.test(st.logo))? (((stGifOk(st)||{}).b64)||st.logo) : '', cd:castCd('radio',{sub:(st.priv||st.lk)? '' : (st.country||st.genre||'')})})   /* v49-5 (#35) */.catch(e=>{ castWatchDone(); castErr(e); castBuf=false; onRadioNative({type:'state',value:'paused'}); castRender(); });
 }
 function castTv(ch, pool){
   if(radioId) stopRadio(false);
@@ -7142,6 +7328,17 @@ function onCastEvent(ev){
   if(ev.type==='castPlanPaso'){ castLog('🛟 '+String(ev.txt||'')); return; }
   if(ev.type==='castPlanB'){ castPlanBDev=castDevName||''; castLog('🛟 '+(String(ev.why||'').indexOf('sinRespuesta')===0? 'la página no contestó' : 'la página no cargó'+(ev.why? ' ('+ev.why+')' : ''))+' → usando el '+(ev.to==='google'? 'receptor básico de Google' : 'respaldo')); return; }
   if(ev.type==='castRoutes'){ if(castPicker) castPicker(ev.list||[]); if(castReHook) castReHook(ev.list||[]); return; }
+  if(ev.type==='castSong'){   /* V51 · 📻 la canción que suena, también en el TV (el teléfono la lee aparte, sin sonido) */
+    if(!castOn || castKind!=='radio' || !radioId) return;
+    const st=stationById(radioId), song=radioSongClean(ev.t,[st && st.name, ev.n]);
+    if(castSongFor!==radioId){ castSongFor=radioId; if(song) castLog('📻 «'+(st? st.name : '')+'» manda la canción ✓ · «'+song.slice(0,60)+'»'); }
+    if(song!==radioNowTitle){ radioNowTitle=song; $('radioNow').textContent=''; $('curSub').textContent=radioSubText(); sendCarRadio(); }
+    if(PM.castMsg) PM.castMsg({song}).catch(()=>{});
+    return; }
+  if(ev.type==='castSongEnd'){ const st=stationById(radioId);
+    if(ev.why==='sinTitulos') castLog('📻 «'+(st? st.name : '')+'» no manda el nombre de la canción (se dejó de leer)');
+    else if(ev.why && ev.why!=='parada' && ev.why!=='fin') castLog('📻 lector de la canción: '+String(ev.why).slice(0,80));
+    return; }
   if(ev.type==='castInfo'){ castModeFor[ev.req]=ev.mode; castLog('ℹ️ '+(ev.mode==='hls'?'en pedacitos':ev.mode==='relay'?'por el teléfono':ev.mode==='fail'?'no se pudo abrir':ev.mode)+' · '+(ev.mime||'?')+(ev.seg?' ('+ev.seg+')':'')+' · '+(ev.host||'')+(ev.why?' · ❗ '+ev.why:'')); return; }
   if(ev.type==='cast'){
     if(ev.state==='connected'){ const was=castOn; if(!was) castRxInicios=0; castOn=true; castDevName=ev.device||castDevName; castRender(); if(!was){ if(castRe){ castLog('📡 '+t('creBackTv',castDevName)); castReHook=null; } else if(castPlanBDev!==null) toast(t('castSencillo',castDevName),5000); else toast(t('castOn',castDevName)); castPlanBDev=null; castTakeOver(); } }
@@ -7446,7 +7643,9 @@ async function openKara(){
 /* ================= v48: 📝 LETRAS (de tu teléfono, nunca de internet) =================
    .lrc = con tiempos (se mueve con la canción) · .txt = fija. Mismo nombre y misma carpeta, o "📂 Elegir archivo de letra"
    (se recuerda por canción). En el carro no se muestra. */
-var nowView=store.get('nowView','viz'); if(nowView!=='lyr') nowView='viz';
+/* V51b 🖼️ tres vistas: 'cov' = portada + visualizador (lo de antes) · 'viz' = solo el visualizador · 'lyr' = letra.
+   Clave nueva (nowView2): el «viz» viejo significaba portada + visualizador → pasa a 'cov'. */
+var nowView=store.get('nowView2',null); if(!nowView) nowView= store.get('nowView','viz')==='lyr'? 'lyr' : 'cov'; if(!['cov','viz','lyr'].includes(nowView)) nowView='cov';
 var lyrCache=new Map(), lyrCur=null, lyrFor=null, lyrIdx=-1, lyrUserScroll=0, lyrSeq=0;
 function lyrPicked(){ const o=store.get('lyrPick',{}); return (o && typeof o==='object')? o : {}; }
 function lyrParse(text, kind){
@@ -7480,11 +7679,14 @@ async function lyrLoad2(s){
   if(!r) setTimeout(()=>{ if(lyrCache.get(s.id)===null) lyrCache.delete(s.id); },15000);   /* v48b: si copias la letra después, se vuelve a buscar */
   return r;
 }
-function setNowView(v){ nowView=v; store.set('nowView',v); renderNowView(); castLyrSync(false); }
+function setNowView(v){ if(!['cov','viz','lyr'].includes(v)) v='cov'; nowView=v; store.set('nowView2',v); store.set('nowView',v==='lyr'?'lyr':'viz'); if(v==='viz' && vMode==='off') setVisual('barras'); renderNowView(); castLyrSync(false); }
 function renderNowView(){
-  const lyr=nowView==='lyr' && !radioId;
-  $('vbox').classList.toggle('lyr-on',lyr); $('modes').classList.toggle('hidden',lyr);
-  document.querySelectorAll('#nowView button').forEach(b=>b.classList.toggle('on',b.dataset.nv===(lyr?'lyr':'viz')));
+  const lyr=nowView==='lyr' && !radioId, vo=nowView==='viz' && !radioId, vb=$('vbox');
+  const wasVo=vb.classList.contains('viz-only');
+  vb.classList.toggle('lyr-on',lyr); vb.classList.toggle('viz-only',vo); $('modes').classList.toggle('hidden',lyr); $('modes').classList.toggle('no-off',vo);
+  vb.classList.toggle('viz-off',vMode==='off' && !vo && !radioId);
+  document.querySelectorAll('#nowView button').forEach(b=>b.classList.toggle('on',b.dataset.nv===(lyr?'lyr':vo?'viz':'cov')));
+  if(wasVo!==vo) try{ sizeCanvas(); }catch(e){}
   if(lyr) lyrRefresh(true); else lyrDrawn=null;
 }
 var lyrDrawn=null;
@@ -7504,10 +7706,13 @@ function lyrRender(s){
   const box=$('lyr'); box.textContent=''; box.scrollTop=0;
   if(!s){ box.appendChild(el('div','lyr-empty',t('lyrNoSong'))); return; }
   if(!lyrCur){
-    const e=el('div','lyr-none'); e.appendChild(el('div','lyr-ic','📝')); e.appendChild(el('b',null,t('lyrNone'))); e.appendChild(el('small',null,t('lyrHow')));
-    const ex=el('div','lyr-ex'); const base=String(s.fileName||s.name||'').replace(/\.[^.]+$/,'')||s.name;
-    ex.appendChild(el('div',null,'🎵 '+(s.fileName||s.name))); const l2=el('div'); l2.appendChild(el('span','acc','📝 '+base+'.lrc')); l2.appendChild(document.createTextNode(' '+t('lyrExTag'))); ex.appendChild(l2); e.appendChild(ex);
-    const pb=el('button','btn-ghost lyr-pick','📂 '+t('lyrPick')); pb.onclick=()=>lyrPick(s); e.appendChild(pb);
+    /* V51a 📝 (A): el botón primero, grande en cian; debajo qué archivos sirven; abajo el truco del mismo nombre, chiquito */
+    /* V51a-2 📝 (A, 17 dic): el ícono va al lado del título para que todo quepa sin bajar (antes se cortaba arriba) */
+    const e=el('div','lyr-none'); e.appendChild(el('b','lyr-tit','📝 '+t('lyrNone')));
+    const pb=el('button','lyr-pick','📂 '+t('lyrPick')); pb.onclick=()=>lyrPick(s); e.appendChild(pb);
+    const how=el('small','lyr-how'); how.innerHTML=t('lyrHow'); e.appendChild(how);
+    const base=String(s.fileName||s.name||'').replace(/\.[^.]+$/,'')||s.name;
+    const ex=el('div','lyr-ex'); const tip=el('div'); tip.innerHTML='💡 '+t('lyrExTag'); ex.appendChild(tip); ex.appendChild(el('div','acc',base+'.lrc')); e.appendChild(ex);
     box.appendChild(e); return;
   }
   const list=el('div','lyr-list'+(lyrCur.timed?'':' plain'));
@@ -7532,15 +7737,20 @@ var lcpV=-1, lcpAt=0, lyrCastIv=null;
 function lyrOff(id){ const o=store.get('lyrOff',{}); const v=o && typeof o==='object'? +o[id==null? currentId : id] : 0; return isFinite(v)? v : 0; }
 function lyrOffSet(id,v){ const o=store.get('lyrOff',{})||{}; v=Math.round(Math.max(-30,Math.min(30,v))*10)/10; if(v) o[id]=v; else delete o[id]; store.set('lyrOff',o); }
 function lyrOffTxt(v){ const n=Math.abs(v).toFixed(1).replace('.',LANG==='en'?'.':','); return (v>0?'+':v<0?'−':'')+n+' s'; }
-function lyrTimeBar(s){
+function lyrTimeBar(s){   /* V51a ⏱ (B) */
   const w=el('div','lyr-time'); w.id='lyrTime';
-  const row=el('div','row'); const m=el('button',null,'−'), lb=el('div','lbl'), pl=el('button',null,'+');
-  m.setAttribute('aria-label',t('lyrEarly')); pl.setAttribute('aria-label',t('lyrLate'));
-  const draw=()=>{ const v=lyrOff(s.id); lb.textContent=''; lb.appendChild(document.createTextNode(t('lyrTime'))); lb.appendChild(el('b',null,lyrOffTxt(v))); rs.classList.toggle('hidden',!v); };
-  const go=d=>{ lyrOffSet(s.id, lyrOff(s.id)+d); draw(); lyrUserScroll=0; lyrTick(true); castLyrSync(false); };
-  m.onclick=()=>go(-0.5); pl.onclick=()=>go(0.5);
-  row.appendChild(m); row.appendChild(lb); row.appendChild(pl); w.appendChild(row);
-  const rs=el('button','rst',t('lyrReset')); rs.onclick=()=>{ lyrOffSet(s.id,0); draw(); lyrTick(true); castLyrSync(false); }; w.appendChild(rs);
+  const btn=el('button','lt-btn'), bar=el('div','lt-bar');
+  const m=el('button',null,'−'), lb=el('b'), pl=el('button',null,'+'), rs=el('button','rst',t('lyrReset'));
+  m.setAttribute('aria-label',t('lyrEarly')); pl.setAttribute('aria-label',t('lyrLate')); btn.setAttribute('aria-label',t('lyrTime'));
+  let tmr=0;
+  const later=()=>{ clearTimeout(tmr); tmr=setTimeout(()=>w.classList.remove('open'),5000); };
+  const draw=()=>{ const v=lyrOff(s.id); btn.textContent=v? '⏱ '+lyrOffTxt(v) : '⏱'; btn.classList.toggle('adj',!!v); lb.textContent='⏱ '+lyrOffTxt(v); rs.classList.toggle('hidden',!v); };
+  const go=d=>{ lyrOffSet(s.id, lyrOff(s.id)+d); draw(); later(); lyrUserScroll=0; lyrTick(true); castLyrSync(false); };
+  m.onclick=e=>{ e.stopPropagation(); go(-0.5); }; pl.onclick=e=>{ e.stopPropagation(); go(0.5); };
+  rs.onclick=e=>{ e.stopPropagation(); lyrOffSet(s.id,0); draw(); later(); lyrTick(true); castLyrSync(false); };
+  btn.onclick=e=>{ e.stopPropagation(); w.classList.add('open'); later(); };
+  bar.appendChild(m); bar.appendChild(lb); bar.appendChild(pl); bar.appendChild(rs);
+  w.appendChild(btn); w.appendChild(bar);
   draw(); return w;
 }
 function lyrPos(){ return lyrPos0()+lyrOff(); }
@@ -7584,7 +7794,7 @@ function lyrPick(s){
       const text=String(rd.result||''), kind=/\.lrc$/i.test(f.name)? 'lrc' : 'txt';
       if(!lyrParse(text,kind)){ toast(t('lyrBad')); return; }
       const P=lyrPicked(); P[s.id]={text, kind, n:f.name}; store.set('lyrPick',P);
-      lyrCache.delete(s.id); toast(t('lyrSet',s.name)); if(s.id===currentId) lyrRefresh(true);
+      lyrCache.delete(s.id); toast(t('lyrSet',sName(s))); if(s.id===currentId) lyrRefresh(true);
     };
     rd.onerror=()=>toast(t('lyrBad'));
     rd.readAsText(f);
@@ -7741,7 +7951,7 @@ function renderBookList(c){
     const r=el('div','song-item book-row'+(s.id===currentId?' current':'')); r.dataset.id=s.id;
     onLongPress(r,()=>openSongMenu(s,{}));
     r.appendChild(el('span','bk-ic',bookIc(s)));
-    const info=el('div','song-info'); info.appendChild(el('b',null,s.name));
+    const info=el('div','song-info'); info.appendChild(el('b',null,sName(s)));
     const d=b.dur || Math.round((+s.dur||0)/1000);
     info.appendChild(el('small',null,b.done? '✓ '+t('bkDone') : b.pos>5? t('bkLeftAt',fmt(b.pos),fmt(d)) : t('bkNew')+(d? ' · '+fmt(d) : '')));
     const pct=b.done? 100 : (d? Math.min(99,Math.round(b.pos/d*100)) : 0);
@@ -8125,6 +8335,63 @@ async function removeMany(ids){
    (nunca privadas) · ✕ Quitar de la cola (al instante + DESHACER; siguen en la Biblioteca). SIN «Quitar de Prometeo».
    Si se quita la que suena: no se corta; queda escondida (qDrop) y al pasar a otra sale de la cola. En radio no se activa. */
 var qSelMode=false, qSelSet=new Set(), qSelShown=[], qDrop=null;
+/* ================= V51b · ≡ MOVER CANCIONES =================
+   «Ahora»: cambia SOLO lo que va a sonar (la playlist guardada no se toca, opción A). El ≡ sale con «✎ Ordenar» (opción B).
+   ⋮ de cada fila: ⏭ Que suene después de esta · ⤒ Al principio · ⤓ Al final · ➖ Quitar de «A continuación» · ＋ Playlist.
+   Todo con DESHACER. Playlists de música: «✎ Ordenar» (≡, se guarda) y «↕ Ordenar por…» (nombre, artista, agregadas, al revés). */
+var qOrdMode=false, plOrdMode=false;
+function qSnap(){ return {q:queue.slice(), p:qPos, d:qDrop}; }
+function qRestore(sn){ queue=sn.q.filter(id=>songById(id)); qDrop=(sn.d && queue.includes(sn.d))? sn.d : null; qPos=currentId? queue.indexOf(currentId) : -1; renderQueue(); updateNowText(); toast(t('undone')); }
+function qSetOrder(vis, sn){ /* vis = nuevo orden de lo visible; la escondida (qDrop) vuelve a su lugar */
+  const out=vis.slice(); if(qDrop){ const di=sn.q.indexOf(qDrop); out.splice(Math.max(0,Math.min(di,out.length)),0,qDrop); }
+  queue=out; qPos=currentId? queue.indexOf(currentId) : -1; renderQueue(); updateNowText(); }
+function qMoveIdx(from,to){ const vq=qVisible(); if(from<0 || from>=vq.length || from===to) return; const sn=qSnap(), id=vq[from];
+  vq.splice(from,1); vq.splice(Math.max(0,Math.min(to,vq.length)),0,id); qSetOrder(vq,sn);
+  const s=songById(id); toastUndo(t('qMoved',s? sParts(s).t : '',vq.indexOf(id)+1),()=>qRestore(sn)); }
+function qMoveId(id,where){ const vq=qVisible(), from=vq.indexOf(id); if(from<0) return; const sn=qSnap(); vq.splice(from,1);
+  let to= where==='first'? 0 : where==='last'? vq.length : (()=>{ const ci=currentId? vq.indexOf(currentId) : -1; return ci+1; })();
+  vq.splice(Math.max(0,Math.min(to,vq.length)),0,id); qSetOrder(vq,sn);
+  const s=songById(id), nm=s? sParts(s).t : ''; toastUndo(t(where==='first'?'qFirstT':where==='last'?'qLastT':'qNextT',nm),()=>qRestore(sn)); }
+async function qRowMenu(s){
+  if(!s) return; const cur=s.id===currentId;
+  const r=await modal(sParts(s).t,(b,close)=>{
+    b.appendChild(el('p','m-sub',sParts(s).a||s.fileName||''));
+    const it=(ic,k,v,cls)=>{ const bt=el('button','m-item'+(cls?' '+cls:'')); bt.appendChild(document.createTextNode(ic+'  '+t(k))); bt.onclick=()=>close(v); b.appendChild(bt); };
+    if(!cur) it('⏭','qmNext','next','hl');
+    it('⤒','qmFirst','first'); it('⤓','qmLast','last');
+    it('➖','qmOut','out');
+    if(!s.temp && !s.srv) it('＋','qmAddPl','pl');
+  },[[t('cancel'),()=>null,'btn-pill']]);
+  if(!r) return;
+  if(r==='next'||r==='first'||r==='last') qMoveId(s.id,r);
+  else if(r==='out') qSelRemove([s.id]);
+  else if(r==='pl') addToPlaylist(s.id);
+}
+/* playlists de música */
+async function plSaveOrder(p, ids, msg, undoIds){
+  p.songIds=ids; await dbPut('playlists',p).catch(()=>{});
+  if(queueSource.type==='pl' && queueSource.id===p.id && !shuffle){ buildQueue(); renderQueue(); updateNowText(); }
+  renderPlDetail();
+  if(msg) toastUndo(msg,async()=>{ p.songIds=undoIds; await dbPut('playlists',p).catch(()=>{}); if(queueSource.type==='pl' && queueSource.id===p.id && !shuffle){ buildQueue(); renderQueue(); updateNowText(); } renderPlDetail(); toast(t('undone')); });
+}
+function plMoveIdx(p, vis, from, to){ const before=p.songIds.slice(), id=vis[from]; const v=vis.slice(); v.splice(from,1); v.splice(to,0,id);
+  const rest=before.filter(x=>!v.includes(x)); const s=songById(id);
+  plSaveOrder(p, v.concat(rest), t('qMoved',s? sParts(s).t : '',to+1), before); }
+async function plSortMenu(){
+  const p=plById(openPl); if(!p) return;
+  const r=await modal(t('plSortT',plName(p)),(b,close)=>{ const it=(k,v)=>{ const bt=el('button','m-item',t(k)); bt.onclick=()=>close(v); b.appendChild(bt); };
+    it('psName','name'); it('psArtist','artist'); it('psAdded','added'); b.appendChild(el('div','m-sep')); it('psRev','rev'); },[[t('cancel'),()=>null,'btn-pill']]);
+  if(!r) return;
+  const before=p.songIds.slice(), vis=before.filter(id=>songById(id)), rest=before.filter(id=>!songById(id));
+  const nm=id=>sParts(songById(id)).t, ar=id=>(sParts(songById(id)).a||'\uffff');
+  const cmp=(a,b)=>String(a).localeCompare(String(b),LANG,{sensitivity:'base',numeric:true});
+  let v=vis.slice();
+  if(r==='name') v.sort((a,b)=>cmp(nm(a),nm(b)));
+  else if(r==='artist') v.sort((a,b)=>cmp(ar(a),ar(b))||cmp(nm(a),nm(b)));
+  else if(r==='added') v.sort((a,b)=>((songById(b).added||0)-(songById(a).added||0)));
+  else v.reverse();
+  plSaveOrder(p, v.concat(rest), t('plSorted',plName(p)), before);
+}
 function qVisible(){ return qDrop? queue.filter(id=>id!==qDrop) : queue.slice(); }
 function qDropFlush(id){ if(qDrop && qDrop!==id){ const i=queue.indexOf(qDrop); if(i>=0) queue.splice(i,1); qDrop=null; } }
 function qSelStart(firstId){ if(qRadioMode) return; qSelMode=true; qSelSet=new Set(firstId!=null? [firstId] : []); renderQueue(); }
@@ -8607,6 +8874,9 @@ if(window.visualViewport) window.visualViewport.addEventListener('resize',()=>{ 
 document.querySelector('#castBar .cb-info').addEventListener('click',()=>{ if(castOn && castKind==='video') openCastRemote();
   else if(castOn && castKind==='tv' && $('castBar').classList.contains('lk')) openLockedTv(()=>privNamesBack()); });   /* v48e: 🔒 → clave → vuelve el nombre */
 document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>setVisual(b.dataset.mode));
+$('btnQOrd').onclick=()=>{ qOrdMode=!qOrdMode; renderQueue(); };   /* V51b ≡ */
+$('btnPlOrd').onclick=()=>{ plOrdMode=!plOrdMode; renderPlDetail(); };
+$('btnPlSort').onclick=plSortMenu;
 
 /* ================= ARRANQUE ================= */
 async function convertLegacy(){
