@@ -126,6 +126,8 @@ module.exports = {
     /** dirección local que reenvía a TU servidor: endpoint = 'getAlbumList2?type=newest' */
     srvUrl: function (id, endpoint) { var b = btoa(unescape(encodeURIComponent(endpoint))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return '/__prometeo_srv__/' + id + '/' + b; },
     /** v45c: true si el archivo de la canción {mid, uri} todavía se puede abrir */
+    /** V51c: miniatura (JPEG base64) de la portada que trae el archivo; '' si no trae */
+    songThumb: function (s) { return new Promise(function (ok) { exec(function (r) { ok(r || ''); }, function () { ok(''); }, 'PrometeoMusic', 'songThumb', [s || {}]); }); },
     fileOk: function (s) { return new Promise(function (ok) { exec(function (r) { ok(r !== false); }, function () { ok(true); }, 'PrometeoMusic', 'fileOk', [s || {}]); }); },
     /** aviso cuando se conecta o se saca una tarjeta / memoria USB: fn({type:'volumes'}) */
     onVolumes: function (fn) { exec(function (ev) { if (ev && fn) fn(ev); }, function () {}, 'PrometeoMusic', 'volEvents', []); },

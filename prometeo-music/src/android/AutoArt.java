@@ -101,15 +101,39 @@ public class AutoArt extends ContentProvider {
         if (Build.VERSION.SDK_INT >= 29) {
             try { return ctx.getContentResolver().loadThumbnail(u, new Size(size, size), null); } catch (Exception ignored) { }
         }
-        MediaMetadataRetriever r = new MediaMetadataRetriever();
+        /* v51c-3: si Android no la tiene (memoria SD/USB que no revisó), se lee del archivo mismo, solo leyendo */
+        byte[] pic = embedded(ctx, u, 0);
+        if (pic == null) pic = embedded(ctx, u, 1);
+        if (pic == null) pic = embedded(ctx, u, 2);
+        if (pic == null) return null;
         try {
-            r.setDataSource(ctx, u);
-            byte[] pic = r.getEmbeddedPicture();
-            if (pic == null) return null;
-            Bitmap b = BitmapFactory.decodeByteArray(pic, 0, pic.length);
-            return b == null ? null : scale(b, size);
-        } catch (Exception e) { return null; }
-        finally { try { r.release(); } catch (Exception ignored) { } }
+            BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(pic, 0, pic.length, o);
+            int smp = 1; while (o.outWidth / (smp * 2) >= size && o.outHeight / (smp * 2) >= size) smp *= 2;
+            BitmapFactory.Options o2 = new BitmapFactory.Options(); o2.inSampleSize = smp;
+            Bitmap bm = BitmapFactory.decodeByteArray(pic, 0, pic.length, o2);
+            return bm == null ? null : scale(bm, size);
+        } catch (Throwable e) { return null; }
+    }
+    /** portada que trae el archivo: 0 = por la dirección · 1 = abriendo el archivo (SD con permiso) · 2 = por su ruta (MediaStore) */
+    private static byte[] embedded(Context ctx, Uri u, int how) {
+        MediaMetadataRetriever r = new MediaMetadataRetriever();
+        android.os.ParcelFileDescriptor pfd = null;
+        try {
+            if (how == 0) r.setDataSource(ctx, u);
+            else if (how == 1) { pfd = ctx.getContentResolver().openFileDescriptor(u, "r"); if (pfd == null) return null; r.setDataSource(pfd.getFileDescriptor()); }
+            else {
+                if (!"media".equals(u.getAuthority())) return null;
+                String path = null;
+                try (android.database.Cursor c = ctx.getContentResolver().query(u, new String[]{MediaStore.MediaColumns.DATA}, null, null, null)) {
+                    if (c != null && c.moveToFirst()) path = c.getString(0);
+                }
+                if (path == null || !new java.io.File(path).canRead()) return null;
+                r.setDataSource(path);
+            }
+            return r.getEmbeddedPicture();
+        } catch (Throwable e) { return null; }
+        finally { try { r.release(); } catch (Exception ignored) { } try { if (pfd != null) pfd.close(); } catch (Exception ignored) { } }
     }
 
     static Bitmap radioLogo(Context ctx, String id) {

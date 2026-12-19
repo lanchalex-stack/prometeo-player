@@ -194,7 +194,7 @@ public class VideoActivity extends Activity {
             }
             idx = Math.max(0, Math.min(o.optInt("i", 0), Math.max(0, list.size() - 1)));
             JSONObject st = o.optJSONObject("s"); if (st != null) S = st;
-            aspect = o.optString("aspect", "fit");
+            aspect = o.optString("aspect", "fit"); if ("zoom".equals(aspect)) aspect = "fill";   /* v51c-2 #3 */
             quality = o.optString("quality", "auto");
             if (o.optJSONObject("bar") != null) barCfg = o.optJSONObject("bar");
         }
@@ -475,16 +475,11 @@ public class VideoActivity extends Activity {
 
     @SuppressWarnings("deprecation")
     private void immersive() {
-        if (Build.VERSION.SDK_INT >= 30) {
-            android.view.WindowInsetsController c = getWindow().getInsetsController();
-            if (c != null) {
-                c.hide(WindowInsets.Type.systemBars());
-                c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            }
-        } else {
-            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                    | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
-        }
+        /* V51c 🔧 (Play): forma nueva de esconder las barras del teléfono (androidx), sin las banderas viejas */
+        if (Build.VERSION.SDK_INT < 30) androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        androidx.core.view.WindowInsetsControllerCompat c = androidx.core.view.WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        c.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+        c.setSystemBarsBehavior(androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
     }
 
     @Override
@@ -790,11 +785,10 @@ public class VideoActivity extends Activity {
     }
 
     /* ============================ AJUSTE DE PANTALLA ============================ */
-    private static final String[] ASPECTS = {"fit", "fill", "zoom", "16:9", "4:3"};
+    private static final String[] ASPECTS = {"fit", "fill", "16:9", "4:3"};   /* v51c-2 #3: sin estirar */
     private String aspectName(String a) {
         switch (a) {
             case "fill": return s("fill", "Rellenar");
-            case "zoom": return s("zoom", "Zoom");
             case "16:9": return "16:9";
             case "4:3": return "4:3";
             default: return s("fit", "Ajustar");
@@ -823,8 +817,7 @@ public class VideoActivity extends Activity {
             view.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FILL);
         } else {
             p.width = ViewGroup.LayoutParams.MATCH_PARENT; p.height = ViewGroup.LayoutParams.MATCH_PARENT;
-            view.setResizeMode("fill".equals(aspect) ? AspectRatioFrameLayout.RESIZE_MODE_FILL
-                    : ("zoom".equals(aspect) ? AspectRatioFrameLayout.RESIZE_MODE_ZOOM : AspectRatioFrameLayout.RESIZE_MODE_FIT));
+            view.setResizeMode("fill".equals(aspect) ? AspectRatioFrameLayout.RESIZE_MODE_ZOOM : AspectRatioFrameLayout.RESIZE_MODE_FIT);   /* Rellenar recorta, no deforma */
         }
         p.gravity = Gravity.CENTER;
         view.setLayoutParams(p);

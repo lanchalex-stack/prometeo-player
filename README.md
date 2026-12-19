@@ -16,6 +16,16 @@
 
 ---
 
+## ✨ Novedades de la V51c
+
+- 📚 **Biblioteca con vistas:** tu música en 🎵 Canciones, 👤 Artistas, 💿 Álbumes o 📁 Carpetas, cada una con su portadita. Con «↕ Ordenar» la acomodas por nombre, artista, álbum o las más escuchadas, y con el índice de letras de la derecha saltas rápido.
+- 🖼️ **Tu portada, a tu gusto:** desde el ⋮ eliges la portada de una canción o de un álbum: una foto o un GIF que se mueve. Con ✂️ Ajustar la mueves y le cambias el tamaño. También sirve para el logo de las emisoras. El archivo no cambia: la portada se guarda solo en Prometeo.
+- 💾 **Copia de seguridad con tus portadas:** la copia guarda las portadas que elegiste y, si quieres, también los GIF. Si restauras en otro teléfono, cada portada aparece sola cuando llega su canción.
+- 🎬 **Videos por carpeta:** con «📁 Carpetas» ves tus videos ordenados por carpeta. Al abrir una, sale ▶ **Seguir viendo** con el que dejaste a medias, y con la 🔍 buscas en todas las carpetas.
+- 💾 **Tu tarjeta SD o memoria USB, siempre a la vista:** aunque Android no la haya revisado, Prometeo te muestra sus videos y canciones directamente desde la memoria, sin agregarlos a la Biblioteca y sin ocupar espacio en el teléfono. Sus canciones salen con su portada y en su carpeta.
+- 🎬 **Videos sin estirar:** solo quedan «Ajustar» y «Llenar». «Llenar» ocupa toda la pantalla recortando los bordes, sin deformar la imagen.
+- 🔤 **Iniciales más claras:** si algo no tiene portada, muestra sus iniciales sin el número de pista: «003 - Guns N' Roses» → **GN**.
+
 ## ✨ Novedades de la V51
 
 - 🖼️ **Tres vistas en «Ahora»:** 🖼️ Portada (con el visualizador), ılı Visualizador a todo el ancho o 📝 Letra. Prometeo recuerda la última que usaste.

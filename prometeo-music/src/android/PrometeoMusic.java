@@ -844,6 +844,26 @@ public class PrometeoMusic extends CordovaPlugin {
             } });
             return true;
         }
+        /* V51c 📚: miniatura de la portada que trae el archivo (Android la saca sin leer todo el archivo). "" si no trae. */
+        if ("songThumb".equals(action)) {
+            final JSONObject q = args.optJSONObject(0);
+            cordova.getThreadPool().execute(new Runnable() { public void run() {
+                String out = "";
+                try {
+                    String us = q == null ? "" : q.optString("uri", "");
+                    int size = q == null ? 160 : Math.max(48, Math.min(600, q.optInt("size", 160)));
+                    Uri u = us.length() > 0 ? Uri.parse(us) : ContentUris.withAppendedId(collection(), q.optLong("mid", -1));
+                    android.graphics.Bitmap b = AutoArt.songArt(cordova.getContext(), u, size);
+                    if (b != null) {
+                        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                        b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, bo);
+                        out = android.util.Base64.encodeToString(bo.toByteArray(), android.util.Base64.NO_WRAP);
+                    }
+                } catch (Throwable e) { out = ""; }
+                cb.sendPluginResult(new PluginResult(PluginResult.Status.OK, out));
+            } });
+            return true;
+        }
         if ("volEvents".equals(action)) {
             volCallback = cb;
             PluginResult r = new PluginResult(PluginResult.Status.NO_RESULT);
@@ -1082,6 +1102,8 @@ public class PrometeoMusic extends CordovaPlugin {
                 MediaStore.Audio.Media.DISPLAY_NAME,
                 MediaStore.Audio.Media.TITLE,
                 MediaStore.Audio.Media.ARTIST,
+                MediaStore.Audio.Media.ALBUM,   /* V51c 📚: álbum y número de pista para la Biblioteca con vistas */
+                MediaStore.Audio.Media.TRACK,
                 MediaStore.Audio.Media.DURATION,
                 MediaStore.Audio.Media.SIZE,
                 MediaStore.Audio.Media.MIME_TYPE,
@@ -1102,6 +1124,8 @@ public class PrometeoMusic extends CordovaPlugin {
             int iName = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME);
             int iTitle = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE);
             int iArtist = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST);
+            int iAlbum = c.getColumnIndex(MediaStore.Audio.Media.ALBUM);
+            int iTrack = c.getColumnIndex(MediaStore.Audio.Media.TRACK);
             int iDur = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION);
             int iSize = c.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE);
             int iMime = c.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE);
@@ -1115,6 +1139,8 @@ public class PrometeoMusic extends CordovaPlugin {
                 o.put("name", c.isNull(iName) ? "" : c.getString(iName));
                 o.put("title", c.isNull(iTitle) ? "" : c.getString(iTitle));
                 o.put("artist", c.isNull(iArtist) ? "" : c.getString(iArtist));
+                o.put("album", iAlbum < 0 || c.isNull(iAlbum) ? "" : c.getString(iAlbum));
+                o.put("track", iTrack < 0 || c.isNull(iTrack) ? 0 : c.getInt(iTrack));
                 o.put("duration", c.isNull(iDur) ? 0 : c.getLong(iDur));
                 o.put("size", c.isNull(iSize) ? 0 : c.getLong(iSize));
                 o.put("mime", c.isNull(iMime) ? "" : c.getString(iMime));

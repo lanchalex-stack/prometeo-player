@@ -172,7 +172,7 @@ public class LocalVideoActivity extends Activity {
         }
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         prefs = Videos.prefs(this);
-        subSize = prefs.getInt("subSize", 1); subBg = prefs.getInt("subBg", 1); aspect = prefs.getString("aspect", "fit");
+        subSize = prefs.getInt("subSize", 1); subBg = prefs.getInt("subBg", 1); aspect = prefs.getString("aspect", "fit"); if (!"fit".equals(aspect)) aspect = "fill";   /* v51c-2 #3: el «zoom» o «rellenar» viejo pasa a ser el nuevo Rellenar */
         readIntent();
         if (items.isEmpty()) { finish(); return; }
         applyRotMode();
@@ -408,13 +408,11 @@ public class LocalVideoActivity extends Activity {
 
     @SuppressWarnings("deprecation")
     private void immersive() {
-        if (Build.VERSION.SDK_INT >= 30) {
-            android.view.WindowInsetsController c = getWindow().getInsetsController();
-            if (c != null) { c.hide(WindowInsets.Type.systemBars()); c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); }
-        } else {
-            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                    | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
-        }
+        /* V51c 🔧 (Play): forma nueva de esconder las barras del teléfono (androidx), sin las banderas viejas */
+        if (Build.VERSION.SDK_INT < 30) androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        androidx.core.view.WindowInsetsControllerCompat c = androidx.core.view.WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        c.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+        c.setSystemBarsBehavior(androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
     }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
 
@@ -806,8 +804,8 @@ public class LocalVideoActivity extends Activity {
     private void setVolume(float v) { try { AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE); am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(v * am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)), 0); } catch (Exception ignored) { } }
 
     /* ============================ AJUSTE DE PANTALLA ============================ */
-    private static final String[] ASPECTS = {"fit", "fill", "zoom"};
-    private String aspectName(String a) { return "fill".equals(a) ? s("fill", "Rellenar") : ("zoom".equals(a) ? s("zoom", "Zoom") : s("fit", "Ajustar")); }
+    private static final String[] ASPECTS = {"fit", "fill"};   /* v51c-2 #3: nada de estirar la imagen */
+    private String aspectName(String a) { return "fill".equals(a) ? s("fill", "Rellenar") : s("fit", "Ajustar"); }
     private void cycleAspect() {
         int i = 0; for (int k = 0; k < ASPECTS.length; k++) if (ASPECTS[k].equals(aspect)) i = k;
         aspect = ASPECTS[(i + 1) % ASPECTS.length]; prefs.edit().putString("aspect", aspect).apply();
@@ -815,7 +813,7 @@ public class LocalVideoActivity extends Activity {
     }
     private void applyAspect() {
         if (view == null) return;
-        view.setResizeMode("fill".equals(aspect) ? AspectRatioFrameLayout.RESIZE_MODE_FILL : ("zoom".equals(aspect) ? AspectRatioFrameLayout.RESIZE_MODE_ZOOM : AspectRatioFrameLayout.RESIZE_MODE_FIT));
+        view.setResizeMode("fill".equals(aspect) ? AspectRatioFrameLayout.RESIZE_MODE_ZOOM : AspectRatioFrameLayout.RESIZE_MODE_FIT);   /* Rellenar = llena la pantalla recortando los bordes, sin deformar */
     }
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); if (root != null) root.post(this::applyAspect); }
 
