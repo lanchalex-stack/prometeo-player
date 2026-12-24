@@ -85,6 +85,11 @@ body.video #franja{display:flex}
 #franjaLogo{height:11vh;width:auto;max-width:33vh;object-fit:contain;filter:drop-shadow(0 .4vh 1.2vh rgba(0,0,0,.8))}
 #franjaNom{font-size:4.6vh;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}
 #franjaGru{font-size:2.8vh;color:#c3ccd3;margin-top:.6vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}
+#franjaTx{flex:1;min-width:0}
+/* V52-2: en un VIDEO (no canal) la franja trae la barra de tiempo en vez de «EN VIVO» */
+#franjaPista{height:.9vh;border-radius:1vh;background:rgba(255,255,255,.25);overflow:hidden;margin-top:2vh;max-width:88vw}
+#franjaLleno{height:100%;background:var(--c);transform-origin:left;transform:scaleX(0)}
+#franjaTiempos{display:flex;justify-content:space-between;font-size:2.6vh;color:#c3ccd3;margin-top:1vh;max-width:88vw}
 #franjaVivo{margin-left:auto;margin-bottom:1vh;font-size:2.6vh;font-weight:700;color:var(--c);border:.35vh solid var(--c);border-radius:3vh;padding:.6vh 1.8vh}
 
 /* 6 · en pausa */
@@ -114,11 +119,11 @@ body.video #franja{display:flex}
 </div>
 
 <img id="marca" class="oculto" src="../cast/marca.png" alt="">
-<div id="franja" class="oculto"><img id="franjaLogo" alt=""><div><div id="franjaNom"></div><div id="franjaGru"></div></div><div id="franjaVivo"></div></div>
+<div id="franja" class="oculto"><img id="franjaLogo" alt=""><div id="franjaTx"><div id="franjaNom"></div><div id="franjaGru"></div><div id="franjaBarra" class="oculto"><div id="franjaPista"><div id="franjaLleno"></div></div><div id="franjaTiempos"><span id="fAct">0:00</span><span id="fTot"></span></div></div></div><div id="franjaVivo"></div></div>
 <div id="pausa" class="capa oculto"><div><i></i><i></i></div></div>
 
 <script>
-var VERSION_PAGINA='51a';
+var VERSION_PAGINA='52b';
 /* Textos en el idioma del teléfono que transmite (llega desde Prometeo). Si no llega, el del TV. */
 var TXT={
   es:{frase:'Listo para transmitir desde tu teléfono', vivo:'● EN VIVO', sigue:'Siguiente'},
@@ -141,6 +146,7 @@ function reloj(s){ s=Math.max(0, Math.floor(s||0)); var h=Math.floor(s/3600), m=
 var cd={};            /* lo que manda Prometeo con cada cosa: k (music/radio/tv/video), lang, src, next, sub */
 var conectando=true;  /* 1 · al conectar: ruedita hasta que llegue algo (máx. 3 s) */
 var marcaHasta=0;     /* video: la marca se ve hasta este momento (4 s al empezar) */
+var infoHasta=0;      /* V52-2: al tocar el panel cian del teléfono, la información se ve ~5 s y se esconde sola */
 var ultimoEstado='';
 var nadaDesde=0;      /* la espera sale solo si no hay nada por más de 1,5 s (al cambiar de canción no parpadea) */
 var letra=null;       /* {timed, lines:[{t(ms), x}]} — la letra que la persona puso en Prometeo (llega por el Wi-Fi) */
@@ -239,6 +245,10 @@ function pintar2(){
     texto($('franjaNom'), mv.title||''); texto($('franjaGru'), gr);
     var fl=$('franjaLogo'); if(fl._u!==lg){ fl._u=lg; if(lg) fl.src=lg; else fl.removeAttribute('src'); fl.style.display=lg? '' : 'none'; }
     ver($('franjaVivo'), vivo); texto($('franjaVivo'), T('vivo'));
+    ver($('franjaBarra'), !vivo);
+    if(!vivo){ var va=pm.getCurrentTimeSec(), vd=pm.getDurationSec(); if(!(vd>0) && mi.duration) vd=mi.duration;
+      var vf=vd>0? Math.min(1, va/vd) : 0, vs='scaleX('+vf.toFixed(3)+')'; if($('franjaLleno').style.transform!==vs) $('franjaLleno').style.transform=vs;
+      texto($('fAct'), reloj(va)); texto($('fTot'), vd>0? reloj(vd) : ''); }
   }
   ver($('franja'), ratito);
   /* 6 · en pausa (la radio y los canales en vivo también se pueden pausar) */
@@ -298,6 +308,7 @@ if(window.cast && cast.framework){
     if(d.song!==undefined) cd.song=d.song;   /* V51 · 📻 la canción que suena */
     if(d.lyr!==undefined){ letra=d.lyr; letraDibujada=''; }
     if(d.off!==undefined){ ajuste=+d.off||0; letraDibujada=''; }
+    if(d.info){ infoHasta=Date.now()+5000; marcaHasta=Math.max(marcaHasta, infoHasta); }
     pintar();
   });
   var E=cast.framework.events.EventType;
