@@ -82,7 +82,7 @@ public class PrometeoMusic extends CordovaPlugin {
         CallbackContext c = editCallback; if (c == null) return;
         PluginResult r = new PluginResult(PluginResult.Status.OK, o); r.setKeepCallback(true); c.sendPluginResult(r);
     }
-    private boolean pickVideoMode = false;
+    private boolean pickVideoMode = false, pickLyricMode = false;
     private static final String PERM_USER_SELECTED = "android.permission.READ_MEDIA_VISUAL_USER_SELECTED";
     /** 1 = todos los videos, 2 = acceso limitado (solo los que el usuario eligió), 0 = sin permiso */
     private int videoAccess() {
@@ -179,6 +179,7 @@ public class PrometeoMusic extends CordovaPlugin {
     protected void pluginInitialize() {
         live = this;   /* v47: los widgets le hablan a esta instancia */
         try { widgetFromIntent(cordova.getActivity().getIntent()); } catch (Exception ignored) { }
+        try { openFromIntent(cordova.getActivity().getIntent()); } catch (Exception ignored) { }   /* V52 📥 */
         registerNoisy();
         registerBluetoothWatch();
         registerNetworkWatch();
@@ -286,6 +287,7 @@ public class PrometeoMusic extends CordovaPlugin {
             Uri src;
             String u = j.optString("uri", "");
             if (!u.isEmpty()) { src = Uri.parse(u); if (!Library.uriAllowed(cordova.getContext(), src)) { cb.error("perm"); return true; } }
+            else if (j.has("tmpf")) src = tmpfUri(j);   /* V52-2 ☁️ canción del servidor bajada un rato */
             else if (j.has("amid")) src = ContentUris.withAppendedId(collection(), j.optLong("amid", -1));   /* v47: recortar una canción */
             else src = Videos.uriOf(j.optLong("mid", -1));
             String kind = j.optString("kind", "mp3"), name = Edit.clean(j.optString("name", "Prometeo"));
@@ -468,6 +470,7 @@ public class PrometeoMusic extends CordovaPlugin {
             cordova.getActivity().runOnUiThread(new Runnable() { public void run() { applyBg(col); } });
             cb.success(); return true;
         }
+        if ("netNow".equals(action)) { cb.success(netOk() ? 1 : 0); return true; }   /* V52-2 📶 */
         if ("diagNote".equals(action)) { RadioService.note(cordova.getContext(), args.optString(0, "")); cb.success(); return true; }
         if ("playState".equals(action)) {
             final boolean playing = args.optBoolean(0, false);
@@ -533,6 +536,183 @@ public class PrometeoMusic extends CordovaPlugin {
             return true;
         }
         if ("autoStop".equals(action)) { autoHanded = false; cordova.getActivity().runOnUiThread(new Runnable() { public void run() { autoStop(); AutoPlayer.release(); } }); cb.success(); return true; }
+        /* ---- V52: 🎞️ GIF de un tramo de video y 🎯 onda real ---- */
+        if ("gifMake".equals(action) || "wavePeaks".equals(action)) {
+            final JSONObject o = args.optJSONObject(0);
+            Uri u = null;
+            String us = o == null ? "" : o.optString("uri", "");
+            if (o != null && o.has("jfsid") && "gifMake".equals(action)) {   /* 🎬 video de Jellyfin (solo con el permiso, nunca la clave) */
+                try { u = Uri.parse(MyServer.jfUrl(cordova.getContext(), o.optString("jfsid"), "/Videos/" + o.optString("jfid").replaceAll("[^A-Za-z0-9]", "") + "/stream?static=true")); } catch (Exception e) { u = null; }
+            }
+            else if (us.length() > 0) { Uri x = Uri.parse(us); if ("content".equals(x.getScheme()) && Library.uriAllowed(cordova.getContext(), x)) u = x; }
+            else if (o != null && o.has("tmpf")) u = tmpfUri(o);
+            else if (o != null && o.has("amid")) u = ContentUris.withAppendedId(collection(), o.optLong("amid", -1));
+            else if (o != null && o.has("mid") && videoAccess() != 0) u = Videos.uriOf(o.optLong("mid", -1));
+            if (u == null) { cb.error("nouri"); return true; }
+            final Uri fu = u; final Context ctx = cordova.getActivity().getApplicationContext();
+            if ("wavePeaks".equals(action)) {
+                cordova.getThreadPool().execute(new Runnable() { public void run() {
+                    int[] pk = Wave.peaks(ctx, fu, Math.max(100, Math.min(6000, o.optInt("n", 1500))), o.optLong("dur", 0));
+                    if (pk == null) { cb.error("nowave"); return; }
+                    JSONArray a = new JSONArray(); for (int v : pk) a.put(v); cb.success(a);
+                } });
+                return true;
+            }
+            GifMaker.make(ctx, fu, o.optLong("a", 0), o.optLong("b", 5000), o.optString("name", "Prometeo"), new GifMaker.Ev() { public void ev(JSONObject j) {
+                PluginResult r = new PluginResult(PluginResult.Status.OK, j);
+                String ty = j.optString("type");
+                r.setKeepCallback("progress".equals(ty));
+                cb.sendPluginResult(r);
+            } });
+            return true;
+        }
+        if ("gifCancel".equals(action)) { GifMaker.cancel(); cb.success(); return true; }
+        /* ---- V52: 📥 Abrir con Prometeo ---- */
+        if ("openEvents".equals(action)) {
+            openCallback = cb;
+            JSONObject p = pendingOpen; pendingOpen = null;
+            PluginResult r = p != null ? new PluginResult(PluginResult.Status.OK, p) : new PluginResult(PluginResult.Status.NO_RESULT);
+            r.setKeepCallback(true); cb.sendPluginResult(r);
+            return true;
+        }
+        if ("openCopySong".equals(action)) {
+            final JSONObject o = args.optJSONObject(0); final Context ctx = cordova.getActivity().getApplicationContext();
+            cordova.getThreadPool().execute(new Runnable() { public void run() {
+                try { Uri u = Uri.parse(o.optString("uri")); if (!Library.uriAllowed(ctx, u)) { cb.error("nouri"); return; } cb.success(OpenWith.copySong(ctx, u, o.optString("name"), o.optString("mime"))); }
+                catch (Exception e) { cb.error(String.valueOf(e.getMessage())); }
+            } });
+            return true;
+        }
+        if ("lyricDownloads".equals(action)) {
+            /* 📂 Buscar en Descargas: el buscador de Android ya parado en Descargas; solo se lee la letra elegida */
+            if (pickCallback != null) pickCallback.error("cancel");
+            pickCallback = cb; pickLyricMode = true;
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*");
+            i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{ "text/*", "application/octet-stream", "application/x-lrc", "text/x-lrc" });
+            if (Build.VERSION.SDK_INT >= 26) try { i.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI, android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download")); } catch (Exception ignored) { }
+            try { cordova.startActivityForResult(this, i, REQ_PICK); } catch (Exception e) { pickCallback = null; pickLyricMode = false; cb.error("nopicker"); }
+            return true;
+        }
+        /* ---- V52: 🎬 Jellyfin ---- */
+        if ("jfProbe".equals(action) || "jfQuick".equals(action) || "jfLogin".equals(action) || "jfUrl".equals(action)) {
+            final JSONArray a = args; final Context ctx = cordova.getActivity().getApplicationContext();
+            cordova.getThreadPool().execute(new Runnable() { public void run() {
+                try {
+                    if ("jfProbe".equals(action)) { String r = MyServer.jfProbe(a.optString(0, "")); if (r == null) cb.error("no"); else cb.success(r); }
+                    else if ("jfQuick".equals(action)) cb.success(MyServer.jfQuick(ctx, a.optString(0, ""), a.optString(1, ""), a.optString(2, ""), a.optString(3, "")));
+                    else if ("jfLogin".equals(action)) cb.success(MyServer.jfLogin(ctx, a.optJSONObject(0)));
+                    else cb.success(MyServer.jfUrl(ctx, a.optString(0, ""), a.optString(1, "").replace("{uid}", MyServer.jfUid(ctx, a.optString(0, "")))));
+                } catch (Exception e) { cb.error(String.valueOf(e.getMessage())); }
+            } });
+            return true;
+        }
+        /* ---- V52-2: ✂️ recortar una canción de TU SERVIDOR: se baja un rato a la caché de Prometeo y se borra al terminar ---- */
+        if ("srvTmpGet".equals(action)) {
+            final JSONArray a = args; final Context ctx = cordova.getActivity().getApplicationContext();
+            cordova.getThreadPool().execute(new Runnable() { public void run() {
+                java.io.File f = null;
+                try {
+                    String id = a.optString(0, "").replaceAll("[^A-Za-z0-9_-]", ""), sid = a.optString(1, ""), ext = a.optString(2, "mp3").replaceAll("[^a-z0-9]", "");
+                    if (!CastServer.srvEndpointOk("stream?id=" + sid)) throw new Exception("id");
+                    java.io.File dir = new java.io.File(ctx.getCacheDir(), "srvtrim"); dir.mkdirs();
+                    java.io.File[] old = dir.listFiles(); if (old != null) for (java.io.File x : old) x.delete();   /* solo lo de recortes anteriores */
+                    f = new java.io.File(dir, "t" + System.currentTimeMillis() + "." + (ext.isEmpty() ? "mp3" : ext));
+                    java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(MyServer.fullUrl(ctx, id, "stream?id=" + sid)).openConnection();
+                    h.setConnectTimeout(10000); h.setReadTimeout(30000); h.setRequestProperty("User-Agent", "PrometeoPlayer");
+                    if (h.getResponseCode() >= 400) throw new Exception("http" + h.getResponseCode());
+                    String ct = h.getContentType() == null ? "" : h.getContentType();
+                    if (ct.startsWith("text/") || ct.contains("json") || ct.contains("xml")) throw new Exception("formato");
+                    InputStream in = h.getInputStream(); java.io.OutputStream os = new java.io.FileOutputStream(f);
+                    try { byte[] b = new byte[65536]; int n; long tot = 0; while ((n = in.read(b)) > 0) { os.write(b, 0, n); tot += n; if (tot > 300L * 1024 * 1024) throw new Exception("grande"); } }
+                    finally { in.close(); os.close(); h.disconnect(); }
+                    cb.success(f.getName());
+                } catch (Exception e) { if (f != null) f.delete(); cb.error(String.valueOf(e.getMessage())); }
+            } });
+            return true;
+        }
+        /* V52-2 📂 «Ver dónde quedó»: abre la carpeta Imágenes › Prometeo en la app de archivos (si no se puede, abre el GIF en la galería) */
+        if ("openWhere".equals(action)) {
+            final String what = args.optString(0, ""), uri = args.optString(1, "");
+            cordova.getActivity().runOnUiThread(() -> {
+                android.app.Activity act = cordova.getActivity();
+                try {
+                    Uri d = android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:" + ("video".equals(what) ? "Movies" : "music".equals(what) ? "Music" : "Pictures") + "/Prometeo");
+                    Intent i = new Intent(Intent.ACTION_VIEW); i.setDataAndType(d, "vnd.android.document/directory"); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    act.startActivity(i); cb.success("folder"); return;
+                } catch (Exception ignored) { }
+                try {
+                    Intent i = new Intent(Intent.ACTION_VIEW); i.setDataAndType(Uri.parse(uri), "image/gif"); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    act.startActivity(i); cb.success("file");
+                } catch (Exception e) { cb.error("none"); }
+            });
+            return true;
+        }
+        /* 26 dic 🔄 Buscar actualizaciones: abre Prometeo en Google Play (si no hay Play Store, en el navegador). Prometeo no pregunta nada por su cuenta. */
+        if ("openStore".equals(action)) {
+            cordova.getActivity().runOnUiThread(() -> {
+                android.app.Activity act = cordova.getActivity(); String pkg = act.getPackageName();
+                try { Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pkg)); i.setPackage("com.android.vending"); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); act.startActivity(i); cb.success("play"); return; } catch (Exception ignored) { }
+                try { Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + pkg)); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); act.startActivity(i); cb.success("web"); } catch (Exception e) { cb.error("none"); }
+            });
+            return true;
+        }
+        if ("srvTmpDrop".equals(action)) {
+            java.io.File dir = new java.io.File(cordova.getContext().getCacheDir(), "srvtrim");
+            java.io.File[] old = dir.listFiles(); if (old != null) for (java.io.File x : old) x.delete();
+            cb.success(); return true;
+        }
+        /* ---- V52-2: 🎬 Jellyfin como sus propias apps (PlaybackInfo) + 📥 descargar si el servidor deja ---- */
+        if ("jfPlay".equals(action) || "jfDlInfo".equals(action)) {
+            final JSONArray a = args; final Context ctx = cordova.getActivity().getApplicationContext();
+            cordova.getThreadPool().execute(new Runnable() { public void run() {
+                try {
+                    if ("jfPlay".equals(action)) cb.success(MyServer.jfPlayInfo(ctx, a.optString(0, ""), a.optString(1, ""), a.optInt(2, 0), a.optBoolean(3, false), a.optBoolean(4, false)));
+                    else { JSONObject r = MyServer.jfDlInfo(ctx, a.optString(0, ""), a.optString(1, "")); r.put("free", JfDownload.freeBytes()); cb.success(r); }
+                } catch (Exception e) { cb.error(String.valueOf(e.getMessage())); }
+            } });
+            return true;
+        }
+        if ("jfDl".equals(action)) {
+            final JSONArray a = args; final Context ctx = cordova.getActivity().getApplicationContext();
+            cordova.getThreadPool().execute(new Runnable() { public void run() {
+                try {
+                    String url = MyServer.jfDlUrl(ctx, a.optString(0, ""), a.optString(1, ""));
+                    String[] r = JfDownload.run(ctx, url, a.optString(2, "video"), a.optString(3, "mp4"), (done, total) -> {
+                        try { JSONObject p = new JSONObject(); p.put("p", 1); p.put("done", done); p.put("total", total);
+                              PluginResult pr = new PluginResult(PluginResult.Status.OK, p); pr.setKeepCallback(true); cb.sendPluginResult(pr); } catch (Exception ignored) { }
+                    });
+                    JSONObject o = new JSONObject(); o.put("ok", 1); o.put("uri", r[0]); o.put("name", r[1]); cb.success(o);
+                } catch (Exception e) { cb.error(String.valueOf(e.getMessage())); }
+            } });
+            return true;
+        }
+        if ("jfDlStop".equals(action)) { JfDownload.cancel = true; cb.success(1); return true; }
+        /* ---- V52: 🔑 llaves de Navidrome ---- */
+        if ("srvProbe".equals(action)) {
+            final String u = args.optString(0, "");
+            cordova.getThreadPool().execute(new Runnable() { public void run() { String r = MyServer.probe(u); if (r == null) cb.error("no"); else cb.success(r); } });
+            return true;
+        }
+        if ("clipRead".equals(action)) {   /* V52 📋 Pegar (la llave de Navidrome) */
+            cordova.getActivity().runOnUiThread(new Runnable() { public void run() {
+                try { android.content.ClipboardManager cm = (android.content.ClipboardManager) cordova.getActivity().getSystemService(Context.CLIPBOARD_SERVICE);
+                    android.content.ClipData d = cm == null ? null : cm.getPrimaryClip();
+                    CharSequence tx = d != null && d.getItemCount() > 0 ? d.getItemAt(0).coerceToText(cordova.getActivity()) : null;
+                    cb.success(tx == null ? "" : tx.toString()); } catch (Exception e) { cb.success(""); } } });
+            return true;
+        }
+        if ("srvMode".equals(action)) { cb.success(MyServer.mode(cordova.getContext(), args.optString(0, ""))); return true; }
+        /* ---- V52: 🎙 grabar la radio ---- */
+        if ("recStart".equals(action)) {
+            final String u = args.optString(0, ""), nm = args.optString(1, "");
+            if (u.isEmpty()) { cb.error("nourl"); return true; }
+            final Context ctx = cordova.getActivity().getApplicationContext();
+            boolean ok = Recorder.start(ctx, u, nm, new Recorder.Ev() { public void ev(JSONObject o) { radioEvent("rec", o.toString()); } });
+            if (ok) cb.success(); else cb.error("busy");
+            return true;
+        }
+        if ("recStop".equals(action)) { Recorder.stop(); cb.success(); return true; }
+        if ("recState".equals(action)) { cb.success(Recorder.state()); return true; }
         if ("radioPlay".equals(action)) {
             if (autoActive()) cordova.getActivity().runOnUiThread(new Runnable() { public void run() { autoStop(); } });
             autoHanded = false; AutoPlayer.release();   /* v48: la app toca la radio: el carro deja de tocar solo */
@@ -635,8 +815,10 @@ public class PrometeoMusic extends CordovaPlugin {
                             if (us.length() > 0) {
                                 Uri x = Uri.parse(us);
                                 if ("content".equals(x.getScheme()) && Library.uriAllowed(cordova.getContext(), x)) u = x;
-                            } else if (o != null && o.has("amid")) u = ContentUris.withAppendedId(collection(), o.optLong("amid", -1));   /* v47: canción */
+                            } else if (o != null && o.has("tmpf")) u = tmpfUri(o);
+                            else if (o != null && o.has("amid")) u = ContentUris.withAppendedId(collection(), o.optLong("amid", -1));   /* v47: canción */
                             else if (o != null && o.has("mid") && videoAccess() != 0) u = Videos.uriOf(o.optLong("mid", -1));
+                            else if (o != null && o.has("jfsid")) u = Uri.parse(MyServer.jfUrl(cordova.getContext(), o.optString("jfsid"), "/Videos/" + o.optString("jfid").replaceAll("[^A-Za-z0-9]", "") + "/stream?static=true"));   /* V52-2 🎬 */
                             if (u == null) { cb.error("nouri"); return; }
                             if (tvInline != null) tvInline.pause();
                             edPrev().open(u, o.optLong("at", 0), o.optJSONObject("rect"));
@@ -841,6 +1023,35 @@ public class PrometeoMusic extends CordovaPlugin {
                     if (p != null) { ok = p.getStatSize() != 0; p.close(); }
                 } catch (Exception e) { ok = false; }
                 cb.sendPluginResult(new PluginResult(PluginResult.Status.OK, ok));
+            } });
+            return true;
+        }
+        /* V52-2 💾 etiquetas (artista, álbum, título) de las canciones de la SD/USB al armar la lista, en segundo plano.
+           Android las lee del archivo sin cargarlo entero. Solo lee: nunca cambia el archivo. */
+        if ("songTags".equals(action)) {
+            final JSONArray q = args.optJSONArray(0);
+            cordova.getThreadPool().execute(new Runnable() { public void run() {
+                JSONArray out = new JSONArray();
+                for (int i = 0; q != null && i < q.length() && i < 200; i++) {
+                    JSONObject x = q.optJSONObject(i); if (x == null) continue;
+                    JSONObject r = new JSONObject();
+                    android.media.MediaMetadataRetriever mr = new android.media.MediaMetadataRetriever();
+                    try {
+                        r.put("k", x.optString("k", ""));
+                        String us = x.optString("uri", "");
+                        Uri u = us.length() > 0 ? Uri.parse(us) : ContentUris.withAppendedId(collection(), x.optLong("mid", -1));
+                        mr.setDataSource(cordova.getContext(), u);
+                        String ar = mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST);
+                        String al = mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUM);
+                        String ti = mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE);
+                        String tr = mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER);
+                        if (ar != null) r.put("artist", ar.trim()); if (al != null) r.put("album", al.trim()); if (ti != null) r.put("title", ti.trim());
+                        if (tr != null) try { r.put("trk", Integer.parseInt(tr.replaceAll("/.*", "").trim())); } catch (Exception ignored) { }
+                    } catch (Throwable e) { try { r.put("err", 1); } catch (Exception ignored) { } }
+                    finally { try { mr.release(); } catch (Throwable ignored) { } }
+                    out.put(r);
+                }
+                cb.success(out);
             } });
             return true;
         }
@@ -1216,6 +1427,17 @@ public class PrometeoMusic extends CordovaPlugin {
                 if (tree == null) { c.error("cancel"); return; }
                 try { cordova.getContext().getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
                 c.success(tree.toString());
+                return;
+            }
+            if (pickLyricMode) {   /* V52 📂 letra de Descargas: se lee aquí y Prometeo guarda su propia copia */
+                pickLyricMode = false; final Uri lu = data.getData();
+                if (lu == null) { c.error("cancel"); return; }
+                cordova.getThreadPool().execute(new Runnable() { public void run() {
+                    try { JSONObject o = new JSONObject(); String nm = "";
+                        try (android.database.Cursor q = cordova.getContext().getContentResolver().query(lu, new String[]{ android.provider.OpenableColumns.DISPLAY_NAME }, null, null, null)) { if (q != null && q.moveToFirst()) nm = q.getString(0); }
+                        o.put("name", nm == null ? "" : nm); o.put("text", OpenWith.readText(cordova.getContext(), lu)); c.success(o); }
+                    catch (Exception e) { c.error("read"); }
+                } });
                 return;
             }
             final boolean keepAll = pickVideoMode; pickVideoMode = false;
@@ -1869,14 +2091,20 @@ public class PrometeoMusic extends CordovaPlugin {
         trimmedInBg = false; maxTrim = 0;
         backStart = android.os.SystemClock.uptimeMillis();
         /* V51a-2 🩺 #33: la página anota la vuelta (cuánto tiempo atrás y qué sonaba los pone ella) */
-        jsBack("__pmBack&&__pmBack(" + lvl + "," + (hadCover || trimmed) + ")");
-        if (hadCover) watchFirstFrame(seq, 0);
+        final boolean canLook = android.os.Build.VERSION.SDK_INT >= 26;
+        /* V52-2: con «mirar la pantalla» la nota de 🩺 espera a saber si de verdad se vio */
+        jsBack("__pmBack&&__pmBack(" + lvl + "," + (hadCover || trimmed || canLook) + ")");
+        if (hadCover && !canLook) watchFirstFrame(seq, 0);   /* V52-2: con «mirar», la tapa la quita screenLook (el rAF de la página mentía) */
+        mainHandler.post(new Runnable() { public void run() { fixRootBg(); } });
+        mainHandler.postDelayed(new Runnable() { public void run() { pushNet(); } }, 150);
+        if (canLook) { mainHandler.postDelayed(new Runnable() { public void run() { screenLook(seq, 0); } }, 650); }
         mainHandler.postDelayed(new Runnable() { public void run() {
             if (seq != resumeSeq || !appVisible) return;
             final View v = webView == null ? null : webView.getView();
             if (v == null) return;
             /* v48e: siempre se redibuja al volver (antes solo si Android avisaba que le faltaba memoria) */
             repaint(v);
+            if (canLook) return;   /* V52-2: el que decide es screenLook (mira los colores de verdad) */
             if (!(v instanceof WebView)) return;
             final WebView w = (WebView) v;
             final boolean[] answered = { false };
@@ -1908,6 +2136,7 @@ public class PrometeoMusic extends CordovaPlugin {
         try { View v = webView == null ? null : webView.getView(); if (v != null) v.setBackgroundColor(bgColor); } catch (Exception ignored) { }
         try { cordova.getActivity().getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(bgColor)); } catch (Exception ignored) { }
         try { if (cover != null) cover.setBackgroundColor(bgColor); } catch (Exception ignored) { }
+        fixRootBg();
     }
     private void showCover() {
         cordova.getActivity().runOnUiThread(new Runnable() { public void run() {
@@ -1941,6 +2170,13 @@ public class PrometeoMusic extends CordovaPlugin {
             catch (Exception e) { try { cover.setVisibility(View.GONE); } catch (Exception ignored) { } }
         } });
     }
+    /** V52-2: archivo temporal de un recorte del servidor (solo dentro de la caché de Prometeo, carpeta srvtrim) */
+    private Uri tmpfUri(JSONObject o) {
+        String n = o.optString("tmpf", "").replaceAll("[^A-Za-z0-9.]", "");
+        if (n.isEmpty() || n.startsWith(".")) return null;
+        java.io.File f = new java.io.File(new java.io.File(cordova.getContext().getCacheDir(), "srvtrim"), n);
+        return f.isFile() ? Uri.fromFile(f) : null;
+    }
     private void jsBack(final String js) {
         try { final View v = webView == null ? null : webView.getView();
               if (v instanceof WebView) cordova.getActivity().runOnUiThread(new Runnable() { public void run() { try { ((WebView) v).evaluateJavascript("(function(){try{" + js + "}catch(e){}})()", null); } catch (Exception ignored) { } } }); }
@@ -1966,6 +2202,104 @@ public class PrometeoMusic extends CordovaPlugin {
                 } });
         } catch (Exception e) { hideCover(200); }
     }
+
+    /* ================= V52-2 · ⬜ PANTALLA EN BLANCO: MIRAR LO QUE DE VERDAD SE VE =================
+       Antes se preguntaba a la página si dibujaba (requestAnimationFrame), pero la página puede seguir «dibujando» por dentro
+       mientras Android no muestra nada (queda el fondo gris claro). Ahora se toma una foto chiquita de la ventana (PixelCopy):
+       si casi toda es de un solo color, está en blanco → 1) re-enchufar la pantalla de Prometeo (quitarla y ponerla de nuevo),
+       2) despertarla (onPause/onResume + capa nueva), 3) si no suena nada, recargar. Cada paso queda anotado en 🩺. */
+    private void screenLook(final int seq, final int step) {
+        if (seq != resumeSeq || !appVisible) return;
+        if (android.os.Build.VERSION.SDK_INT < 26) return;
+        final View v = webView == null ? null : webView.getView();
+        if (v == null || v.getWidth() < 10 || v.getHeight() < 10) return;
+        final android.app.Activity act = cordova.getActivity();
+        /* si está la tapa (busto), se hace transparente un instante para mirar lo que hay DEBAJO */
+        if (coverOn && cover != null) { try { cover.animate().cancel(); cover.setAlpha(0f); } catch (Exception ignored) { }
+            v.postDelayed(new Runnable() { public void run() { screenCopy(seq, step, v, act); } }, 80); }
+        else screenCopy(seq, step, v, act);
+    }
+    private void screenCopy(final int seq, final int step, final View v, final android.app.Activity act) {
+        if (seq != resumeSeq || !appVisible) return;
+        try {
+            int[] loc = new int[2]; v.getLocationInWindow(loc);
+            android.graphics.Rect r = new android.graphics.Rect(loc[0], loc[1], loc[0] + v.getWidth(), loc[1] + v.getHeight());
+            final android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(40, 88, android.graphics.Bitmap.Config.ARGB_8888);
+            android.view.PixelCopy.request(act.getWindow(), r, bmp, new android.view.PixelCopy.OnPixelCopyFinishedListener() {
+                public void onPixelCopyFinished(int res) {
+                    if (seq != resumeSeq || !appVisible) return;
+                    if (res != android.view.PixelCopy.SUCCESS) { if (coverOn) watchFirstFrame(seq, 0); return; }   /* no se pudo mirar: como antes */
+                    boolean blank = isBlank(bmp);
+                    long ms = android.os.SystemClock.uptimeMillis() - backStart;
+                    if (!blank) {
+                        jsBack("__pmScreenOk&&__pmScreenOk(" + ms + "," + step + ")");
+                        if (coverOn) hideCover(step > 0 ? 250 : 120);
+                        return;
+                    }
+                    screenFix(seq, step + 1, (View) v);
+                }
+            }, mainHandler);
+        } catch (Throwable t) { if (coverOn) watchFirstFrame(seq, 0); /* sin poder mirar: queda el arreglo de siempre */ }
+    }
+    /** casi toda la foto de un solo color (±6) → en blanco */
+    private static boolean isBlank(android.graphics.Bitmap b) {
+        int w = b.getWidth(), h = b.getHeight(), n = w * h;
+        int[] px = new int[n]; b.getPixels(px, 0, w, 0, 0, w, h);
+        java.util.HashMap<Integer, Integer> cnt = new java.util.HashMap<>();
+        int best = 0;
+        for (int p : px) { int k = (((p >> 16) & 0xff) / 12) << 16 | (((p >> 8) & 0xff) / 12) << 8 | ((p & 0xff) / 12);
+            Integer c = cnt.get(k); int nc = c == null ? 1 : c + 1; cnt.put(k, nc); if (nc > best) best = nc; }
+        return best >= n * 0.985;
+    }
+    private void screenFix(final int seq, final int step, final View v) {
+        if (seq != resumeSeq || !appVisible) return;
+        showCover();   /* mientras se arregla: el busto sobre el color del skin, nunca blanco */
+        String what;
+        try {
+            if (step == 1) {
+                what = "reenchufar";
+                android.view.ViewGroup parent = (android.view.ViewGroup) v.getParent();
+                if (parent != null) {
+                    int idx = parent.indexOfChild(v); android.view.ViewGroup.LayoutParams lp = v.getLayoutParams();
+                    parent.removeView(v); parent.addView(v, idx, lp);
+                    if (cover != null && cover.getParent() == parent) cover.bringToFront();
+                    v.requestFocus();
+                }
+            } else if (step == 2) {
+                what = "despertar";
+                if (v instanceof WebView) { ((WebView) v).onPause(); ((WebView) v).onResume(); }
+                v.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+                mainHandler.postDelayed(new Runnable() { public void run() { try { v.setLayerType(View.LAYER_TYPE_HARDWARE, null); v.setLayerType(View.LAYER_TYPE_NONE, null); } catch (Exception ignored) { } } }, 120);
+                repaint(v);
+            } else if (step == 3) {
+                what = "recargar";
+                if (v instanceof WebView) {
+                    final WebView w = (WebView) v;
+                    w.evaluateJavascript("(function(){try{return window.__pmFramed?__pmFramed():0}catch(e){return 0}})()",
+                        new android.webkit.ValueCallback<String>() { public void onReceiveValue(String r) {
+                            String x = r == null ? "0" : r.replace("\"", "").trim();
+                            if (x.equals("2")) { repaint(w); hideCover(250); jsBack("__pmScreenFix&&__pmScreenFix(9,'suena algo: no se recarga')"); }
+                            else { jsBack("__pmScreenFix&&__pmScreenFix(3,'recargar')"); mainHandler.postDelayed(new Runnable() { public void run() { if (seq == resumeSeq && appVisible) reloadPage(w); } }, 250); }
+                        } });
+                }
+                return;
+            } else { hideCover(250); return; }
+        } catch (Throwable t) { what = "error"; }
+        jsBack("__pmScreenFix&&__pmScreenFix(" + step + ",'" + what + "')");
+        mainHandler.postDelayed(new Runnable() { public void run() { screenLook(seq, step); } }, step == 1 ? 700 : 900);
+    }
+    /** V52-2: el fondo de la raíz (lo que se ve si la página no se dibuja) va con el color del skin, no gris claro */
+    private void fixRootBg() {
+        try {
+            View root = cordova.getActivity().findViewById(android.R.id.content);
+            if (root != null) root.setBackgroundColor(bgColor);
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.view.WindowInsetsController c = cordova.getActivity().getWindow().getInsetsController();
+                if (c != null && isDark(bgColor)) c.setSystemBarsAppearance(0, android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+            }
+        } catch (Throwable ignored) { }
+    }
+    private static boolean isDark(int c) { int r = (c >> 16) & 0xff, g = (c >> 8) & 0xff, b = c & 0xff; return (0.299 * r + 0.587 * g + 0.114 * b) < 140; }
 
     private void repaint(View v) {
         try { v.setVisibility(View.INVISIBLE); v.setVisibility(View.VISIBLE); v.requestLayout(); v.invalidate(); } catch (Exception ignored) { }
@@ -2414,6 +2748,24 @@ public class PrometeoMusic extends CordovaPlugin {
     /* Aviso de Android cuando vuelve el internet (permiso normal, no muestra ningún aviso al usuario) */
     private android.net.ConnectivityManager.NetworkCallback netCallback;
 
+    /* V52-2 📶: ¿hay internet de verdad? Lo dice Android (no el navegador interno, que a veces se queda en «sin conexión»
+       después de cambiar de Wi-Fi a datos o de encender/apagar la VPN) */
+    private volatile int lastNet = -1;
+    boolean netOk() {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) cordova.getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true;
+            android.net.Network n = cm.getActiveNetwork(); if (n == null) return false;
+            android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+            return nc != null && nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Exception e) { return true; }
+    }
+    private void pushNet() {
+        final int v = netOk() ? 1 : 0;
+        lastNet = v;
+        jsBack("window.__pmNet&&__pmNet(" + v + ")");
+    }
+
     private void registerNetworkWatch() {
         try {
             android.net.ConnectivityManager cm = (android.net.ConnectivityManager) cordova.getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -2421,9 +2773,13 @@ public class PrometeoMusic extends CordovaPlugin {
             netCallback = new android.net.ConnectivityManager.NetworkCallback() {
                 @Override public void onAvailable(android.net.Network network) {
                     mainHandler.post(new Runnable() { public void run() { retryNow(); } });
+                    pushNet();
                 }
+                @Override public void onLost(android.net.Network network) { mainHandler.postDelayed(new Runnable() { public void run() { pushNet(); } }, 400); }
+                @Override public void onCapabilitiesChanged(android.net.Network network, android.net.NetworkCapabilities nc) { pushNet(); }
             };
             cm.registerDefaultNetworkCallback(netCallback);
+            pushNet();
         } catch (Exception ignored) { netCallback = null; }
     }
 
@@ -2643,6 +2999,22 @@ public class PrometeoMusic extends CordovaPlugin {
     @Override
     public void onNewIntent(Intent intent) {
         try { widgetFromIntent(intent); } catch (Exception ignored) { }
+        try { openFromIntent(intent); } catch (Exception ignored) { }
+    }
+
+    /* ---- V52 📥 «Abrir con Prometeo» ---- */
+    private JSONObject pendingOpen = null; private CallbackContext openCallback = null;
+    private void openFromIntent(final Intent i) {
+        if (!OpenWith.is(i)) return;
+        final Context ctx = cordova.getActivity().getApplicationContext();
+        try { cordova.getActivity().setIntent(new Intent(Intent.ACTION_MAIN)); } catch (Exception ignored) { }   /* que no se repita al girar */
+        cordova.getThreadPool().execute(new Runnable() { public void run() {
+            JSONObject o = OpenWith.describe(ctx, i);
+            if (o.optString("kind").isEmpty()) return;
+            CallbackContext cb = openCallback;
+            if (cb != null) { PluginResult r = new PluginResult(PluginResult.Status.OK, o); r.setKeepCallback(true); cb.sendPluginResult(r); }
+            else pendingOpen = o;
+        } });
     }
 
     @Override
@@ -2730,7 +3102,10 @@ public class PrometeoMusic extends CordovaPlugin {
                         String who = rest.substring(0, sl), msS = rest.substring(sl + 1).replaceAll("[^0-9]", "");
                         long ms = msS.isEmpty() ? 0 : Long.parseLong(msS);
                         Uri u;
-                        if (who.startsWith("u/")) {
+                        if (who.startsWith("jf/")) {   /* V52-2 🎬 <jf/servidor/video>: cuadro de un video de tu Jellyfin (antes salía negro) */
+                            String[] q = who.split("/"); if (q.length < 3) return null;
+                            u = Uri.parse(MyServer.jfUrl(cordova.getContext(), q[1].replaceAll("[^A-Za-z0-9_-]", ""), "/Videos/" + q[2].replaceAll("[^A-Za-z0-9]", "") + "/stream?static=true"));
+                        } else if (who.startsWith("u/")) {
                             u = Uri.parse(new String(Base64.decode(who.substring(2), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING), StandardCharsets.UTF_8));
                             if (!"content".equals(u.getScheme()) || !Library.uriAllowed(cordova.getContext(), u)) return null;
                         } else { if (videoAccess() == 0) return null; u = Videos.uriOf(Long.parseLong(who.replaceAll("[^0-9]", ""))); }
@@ -2768,7 +3143,7 @@ public class PrometeoMusic extends CordovaPlugin {
                         InputStream in = cr.openInputStream(u);
                         if (in == null) return null;
                         String mime = cr.getType(u);
-                        return new WebResourceResponse(mime != null && mime.startsWith("audio/") ? mime : "audio/mpeg", null, in);
+                        return new WebResourceResponse(mime != null && (mime.startsWith("audio/") || mime.startsWith("image/")) ? mime : "audio/mpeg", null, in);
                     } catch (Exception e) { return null; }
                 }
                 if (path == null || !path.startsWith(PREFIX)) return null;

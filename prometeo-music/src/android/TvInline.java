@@ -97,7 +97,13 @@ final class TvInline {
                 if (PrometeoMusic.isNetworkProblem(e) && retry < RETRY.length) {
                     h.removeCallbacks(retryRun); h.postDelayed(retryRun, RETRY[retry++]);
                     emit("reconnecting", String.valueOf(retry));
-                } else emit("error", e.getErrorCodeName());
+                } else {
+                    String why = e.getErrorCodeName();
+                    /* V52-2 📺: el servidor del canal contestó 401/403 = «no te dejo entrar» (no es el internet de la persona) */
+                    try { Throwable c = e.getCause(); while (c != null && !(c instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)) c = c.getCause();
+                          if (c != null) { int code = ((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) c).responseCode; if (code == 401 || code == 403) why = "denied"; } } catch (Exception ignored) { }
+                    emit("error", why);
+                }
             }
         });
         view.setPlayer(player);

@@ -45,6 +45,26 @@ module.exports = {
     /** mode 'tv' = canal de TV en solo audio (sin video, calidad más baja) */
     radioPlay: function (url, name, mode) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'radioPlay', [url, name || '', mode || '']); }); },
     radioPause: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'radioPause', []); }); },
+    gifMake: function (o, onProg) { return new Promise(function (ok, fail) { exec(function (j) { if (j && j.type === 'progress') { if (onProg) onProg(j.p); } else if (j && j.type === 'done') ok(j); else fail(j && j.type === 'cancel' ? 'cancel' : (j && j.msg) || 'error'); }, fail, 'PrometeoMusic', 'gifMake', [o || {}]); }); },
+    gifCancel: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'gifCancel', []); }); },
+    wavePeaks: function (o) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'wavePeaks', [o || {}]); }); },
+    onOpen: function (fn) { exec(function (o) { if (o && fn) fn(o); }, function () {}, 'PrometeoMusic', 'openEvents', []); },
+    openCopySong: function (o) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'openCopySong', [o]); }); },
+    lyricDownloads: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'lyricDownloads', []); }); },
+    jfProbe: function (url) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'jfProbe', [url]); }); },
+    jfQuick: function (id, url, op, secret) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'jfQuick', [id, url, op, secret || '']); }); },
+    jfLogin: function (o) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'jfLogin', [o]); }); },
+    jfPlay: function (id, item, maxH, live, cast) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'jfPlay', [id, item, maxH || 0, !!live, !!cast]); }); },
+    jfDlInfo: function (id, item) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'jfDlInfo', [id, item]); }); },
+    jfDl: function (id, item, name, ext, onProg) { return new Promise(function (ok, fail) { exec(function (r) { if (r && r.p) { if (onProg) onProg(r); } else ok(r); }, fail, 'PrometeoMusic', 'jfDl', [id, item, name, ext]); }); },
+    jfDlStop: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'jfDlStop', []); }); },
+    jfUrl: function (id, path) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'jfUrl', [id, path]); }); },
+    clipRead: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'clipRead', []); }); },
+    srvProbe: function (url) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'srvProbe', [url]); }); },
+    srvMode: function (id) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'srvMode', [id]); }); },
+    recStart: function (url, name) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'recStart', [url, name || '']); }); },
+    recStop: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'recStop', []); }); },
+    recState: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'recState', []); }); },
     radioStop: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'radioStop', []); }); },
     /* ---- TV / IPTV ---- */
     /** abre el canal a pantalla completa con ExoPlayer */
@@ -121,12 +141,18 @@ module.exports = {
     /** V51b-2: mandar Prometeo atrás sin cerrarlo (botón Atrás en «Ahora») */
     toBack: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'toBack', []); }); },
     setBg: function (c) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'setBg', [String(c || '')]); }); },
+    netNow: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'netNow', []); }); },
     diagNote: function (t) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'diagNote', [String(t || '')]); }); },
     srvHas: function (id) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'srvHas', [id]); }); },
     /** dirección local que reenvía a TU servidor: endpoint = 'getAlbumList2?type=newest' */
     srvUrl: function (id, endpoint) { var b = btoa(unescape(encodeURIComponent(endpoint))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return '/__prometeo_srv__/' + id + '/' + b; },
     /** v45c: true si el archivo de la canción {mid, uri} todavía se puede abrir */
     /** V51c: miniatura (JPEG base64) de la portada que trae el archivo; '' si no trae */
+    srvTmpGet: function (id, sid, ext) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'srvTmpGet', [id, sid, ext]); }); },
+    srvTmpDrop: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'srvTmpDrop', []); }); },
+    openWhere: function (what, uri) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'openWhere', [what, uri || '']); }); },
+    openStore: function () { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'openStore', []); }); },
+    songTags: function (L) { return new Promise(function (ok, fail) { exec(ok, fail, 'PrometeoMusic', 'songTags', [L]); }); },
     songThumb: function (s) { return new Promise(function (ok) { exec(function (r) { ok(r || ''); }, function () { ok(''); }, 'PrometeoMusic', 'songThumb', [s || {}]); }); },
     fileOk: function (s) { return new Promise(function (ok) { exec(function (r) { ok(r !== false); }, function () { ok(true); }, 'PrometeoMusic', 'fileOk', [s || {}]); }); },
     /** aviso cuando se conecta o se saca una tarjeta / memoria USB: fn({type:'volumes'}) */

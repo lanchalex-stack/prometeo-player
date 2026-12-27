@@ -88,7 +88,15 @@ public class LocalVideoActivity extends Activity {
     static volatile JSONObject pending;
 
     /** id = número del video en Android (o -1); u = dirección de un video de memoria USB o elegido a mano; k = clave para recordar posición y subtítulos */
-    private static final class It { long id; String n, u, k; long cs = -1, ce = -1, at = -1; }
+    /* V52-2 🩺 el error real, para Diagnóstico (sin direcciones ni permisos: solo el tipo y el código HTTP) */
+    private String lastWhy = "";
+    private static String why(PlaybackException e) {
+        String w = e.getErrorCodeName();
+        for (Throwable c = e.getCause(); c != null; c = c.getCause())
+            if (c instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) { w += " · HTTP " + ((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) c).responseCode; break; }
+        return w;
+    }
+    private static final class It { long id; String n, u, k; long cs = -1, ce = -1, at = -1; String tools = "cut,audio,gif"; }
     private final List<It> items = new ArrayList<>();
     private int idx = 0;
     private boolean repeat = false;
@@ -205,6 +213,7 @@ public class LocalVideoActivity extends Activity {
             it.k = it.u != null ? x.optString("k", "u" + Math.abs(it.u.hashCode())) : String.valueOf(it.id);
             /* v44: cs/ce = solo un tramo (vista previa de cortar); at = empezar en este punto (al volver del TV) */
             it.cs = x.optLong("cs", -1); it.ce = x.optLong("ce", -1); it.at = x.optLong("at", -1);
+            it.tools = x.optString("tools", "cut,audio,gif");   /* V52-2: videos de tu servidor → solo GIF (y Descargar si el servidor deja) */
             if (it.id >= 0 || it.u != null) items.add(it);
         }
         idx = Math.max(0, Math.min(o.optInt("i", 0), Math.max(0, items.size() - 1)));
@@ -431,7 +440,7 @@ public class LocalVideoActivity extends Activity {
         fxSession = AudioFx.newSession(this);
         if (fxSession > 0) { player.setAudioSessionId(fxSession); AudioFx.attach(fxSession); }   /* 🎚️ ecualizador y volumen extra */
         player.addListener(new Player.Listener() {
-            @Override public void onPlayerError(PlaybackException error) { skipBroken(); }
+            @Override public void onPlayerError(PlaybackException error) { lastWhy = why(error); skipBroken(); }
             @Override public void onPlaybackStateChanged(int st) {
                 if (st == Player.STATE_READY) skipGuard = 0;
                 if (st == Player.STATE_ENDED) {
@@ -506,13 +515,16 @@ public class LocalVideoActivity extends Activity {
         if (items.size() > 1 && skipGuard < items.size()) {
             skipGuard++;
             toast("⚠️ " + fmt(s("skipped", "No se pudo abrir \"{0}\": se saltó"), it.n));
+            JSONObject e0 = new JSONObject();
+            try { e0.put("type", "skip"); e0.put("k", it.k); e0.put("why", lastWhy); } catch (Exception ignored) { }
+            emit(e0);
             idx = (idx + 1) % items.size();
             h.postDelayed(() -> startCurrent(-1), 900);
         } else {
             skipGuard = 0;
             toast("⚠️ " + fmt(s("cantOpen", "No se pudo abrir \"{0}\""), it.n));
             JSONObject e = new JSONObject();
-            try { e.put("type", "error"); e.put("id", it.id); e.put("k", it.k); if (it.u != null) e.put("u", it.u); } catch (Exception ignored) { }
+            try { e.put("type", "error"); e.put("id", it.id); e.put("k", it.k); if (it.u != null && !it.u.startsWith("http")) e.put("u", it.u); e.put("why", lastWhy); } catch (Exception ignored) { }
             emit(e);
             h.postDelayed(this::finish, 2200);
         }
@@ -948,9 +960,14 @@ public class LocalVideoActivity extends Activity {
         /* v44: ✂️ cortar / 🎵 extraer audio (se hace en la app; el reproductor se cierra) */
         final It ci = cur();
         if (ci != null && ci.cs < 0) {
-            LinearLayout re = chipRow("🛠 " + s("tools", "Herramientas"));
-            chip(re, "✂️ " + s("cut", "Cortar video"), false, v -> editReq("cut"));
-            chip(re, "🎵 " + s("extract", "Extraer audio"), false, v -> editReq("audio"));
+            String tl = "," + ci.tools + ",";
+            if (!ci.tools.isEmpty()) {
+                LinearLayout re = chipRow("🛠 " + s("tools", "Herramientas"));
+                if (tl.contains(",cut,")) chip(re, "✂️ " + s("cut", "Cortar video"), false, v -> editReq("cut"));
+                if (tl.contains(",audio,")) chip(re, "🎵 " + s("extract", "Extraer audio"), false, v -> editReq("audio"));
+                if (tl.contains(",gif,")) chip(re, "🎞️ " + s("gif", "Hacer GIF"), false, v -> editReq("gif"));   /* V52-2 (boceto_gif_reproductor) */
+                if (tl.contains(",dl,")) chip(re, "📥 " + s("dl", "Descargar al teléfono"), false, v -> editReq("dl"));   /* V52-2 (boceto_jf_descargar) */
+            }
         }
         LinearLayout r1 = chipRow("💬 " + s("subs", "Subtítulos"));
         final boolean off = player == null || player.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT);

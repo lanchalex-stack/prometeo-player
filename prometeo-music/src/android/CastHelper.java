@@ -481,6 +481,7 @@ final class CastHelper {
         boolean music = "music".equals(kind) || video;
         boolean relay = !music && o.optBoolean("relay", false);
         if (server != null && !"radio".equals(kind)) server.stopLive();   /* ya no se necesita la radio en pedacitos */
+        if (server != null && !"tv".equals(kind)) server.stopFf();   /* V52 🎬 la conversión anterior ya no sirve (V52-2: en canales se decide más abajo) */
         if (music || relay) {
             try {
                 if (server == null) server = new CastServer(act);
@@ -512,6 +513,24 @@ final class CastHelper {
                 }
             }
         } catch (Exception ignored) { }
+        if (video && !o.optString("jfurl", "").isEmpty()) {
+            /* V52-2 🎬 video de tu Jellyfin, como VIDEO (barra de tiempo y Control del TV, no «EN VIVO»).
+               Dirección de la casa (192.168…, 10…, 172.16–31…) → el TV va directo al servidor.
+               Tailscale (100.64–127…, .ts.net) u otra → el teléfono hace de puente (el TV no llega a Tailscale). */
+            String ju = o.optString("jfurl", "");
+            if (!ju.matches("(?i)^https?://\\S+$")) return "noFile";
+            String host = "";
+            try { host = android.net.Uri.parse(ju).getHost(); if (host == null) host = ""; } catch (Exception ignored) { }
+            boolean lan = host.matches("^(192\\.168\\.|10\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.).*");
+            String ext = o.optString("ext", ju.contains(".m3u8") ? "m3u8" : "mp4");
+            url = lan ? ju : server.relayFor(ju, ext);
+            if (url == null) return "noWifi";
+            if (mime.isEmpty()) mime = ju.contains(".m3u8") ? "application/x-mpegURL" : "video/mp4";
+            server.setSubtitle(null);
+            try { JSONObject ci = new JSONObject(); ci.put("type", "castInfo"); ci.put("kind", "video"); ci.put("mode", lan ? "jfLan" : "jfRelay"); ci.put("req", wantReq); emit(ci); } catch (Exception ignored) { }
+            send(o, url, mime);
+            return null;
+        }
         if (video) {
             /* v43: 🎬 video del teléfono (y sus subtítulos, si le cargaste unos) */
             long mid = o.optLong("mid", -1);
@@ -553,6 +572,25 @@ final class CastHelper {
         }
         if (!relay) {
             if (mime.isEmpty()) mime = guessMime(url, "tv".equals(kind));
+            if ("tv".equals(kind) && FfTv.available(act)) {
+                /* V52 🎬: antes de mandarlo directo se mira qué sonido trae (la 1.ª vez ~1–2 s; después se recuerda) */
+                final String src0 = url, mime0 = mime, k0 = kind;
+                new Thread(new Runnable() { public void run() {
+                    final String codec = FfTv.probeAudio(act, src0);
+                    if (myGen != gen) return;
+                    if (FfTv.needsAudio(codec)) {
+                        final boolean[] ready = { false };
+                        h.post(new Runnable() { public void run() {
+                            try { if (server == null) server = new CastServer(act); server.start(); } catch (Exception e) { send(o, src0, mime0); return; }
+                            if (CastServer.localIp() == null) { send(o, src0, mime0); return; }
+                            keepAwake(true);
+                            new Thread(new Runnable() { public void run() { if (!ffSend(o, src0, codec, k0, src0, myGen)) h.post(new Runnable() { public void run() { if (myGen == gen) send(o, src0, mime0); } }); } }).start();
+                        } });
+                    } else h.post(new Runnable() { public void run() { if (myGen == gen) { if (server != null) server.stopFf(); send(o, src0, mime0); } } });
+                } }, "prometeo-cast-ff").start();
+                return null;
+            }
+            if (server != null) server.stopFf();
             send(o, url, mime);
             return null;
         }
@@ -565,9 +603,15 @@ final class CastHelper {
             try { info = CastServer.probe(src); } catch (Exception ex) { err = Net.why(ex); }
             final String[] fi = info;
             final String why = err;
+            /* V52 🎬: canal con un sonido que el Chromecast no entiende → FFmpeg convierte SOLO el sonido (automático, sin aviso) */
+            if (fi != null && "tv".equals(k) && myGen == gen && FfTv.available(act)) {
+                String codec = FfTv.probeAudio(act, fi[0]);
+                if (FfTv.needsAudio(codec) && ffSend(o, fi[0], codec, k, src, myGen)) return;
+            }
             h.post(new Runnable() { public void run() {
                 if (myGen != gen) return;   /* ya se pidió otra cosa */
                 CastServer sv = server;
+                if (sv != null) sv.stopFf();
                 String u = null, mime = fi == null ? "" : fi[2], mode = "relay";
                 /* Radio en chorro (MP3/AAC): en pedacitos, así el televisor arranca enseguida.
                    Si el pedido dice plain:true (ya se probó en pedacitos y no anduvo), va como chorro. */
@@ -591,6 +635,43 @@ final class CastHelper {
             } });
         } }, "prometeo-cast-probe").start();
         return null;
+    }
+
+    /** V52 🎬: arranca FFmpeg, espera 2 pedacitos y le manda al TV la versión con el sonido convertido. Corre fuera del hilo principal. */
+    private boolean ffSend(final JSONObject o, String upstream, final String codec, final String k, final String src, final int myGen) {
+        CastServer sv = server; if (sv == null) return false;
+        final String fu = sv.ffFor(act, upstream, codec);
+        if (fu == null) return false;
+        long t0 = System.currentTimeMillis();
+        FfTv.Job J = sv.ffJob();
+        while (J != null && J.alive() && !J.ready() && myGen == gen && System.currentTimeMillis() - t0 < 25000) { try { Thread.sleep(250); } catch (Exception ignored) { } }
+        final boolean ok = J != null && J.alive() && J.ready();
+        final String ffWhy = J == null ? "" : (J.lastLog() + (J.alive() ? "" : " (FFmpeg se detuvo)"));
+        final String ffState = J == null ? "" : J.state();
+        final long waited = System.currentTimeMillis() - t0;
+        h.post(new Runnable() { public void run() {
+            if (myGen != gen) return;
+            JSONObject e = new JSONObject();
+            try { e.put("type", "castInfo"); e.put("kind", k); e.put("mode", ok ? "ff" : "fffail"); e.put("mime", "video/mp2t"); e.put("seg", "ts"); e.put("codec", codec);
+                String host = ""; try { host = new java.net.URL(src).getHost(); } catch (Exception ignored) { } e.put("host", host); e.put("req", wantReq); e.put("why", ffWhy); e.put("ffState", ffState); e.put("wait", waited); } catch (Exception ignored) { }
+            emit(e);
+            if (!ok) { if (server != null) server.stopFf(); loadError(k, 0); return; }
+            try { o.put("seg", "ts"); } catch (Exception ignored) { }
+            send(o, fu, "application/x-mpegURL");
+            ffWatch(myGen, 0);
+        } });
+        return true;
+    }
+    /** V52-2 🩺: cada 15 s (el primer minuto) se anota cómo va la conversión: pedacitos, el último hace cuánto, y si FFmpeg dijo algo */
+    private void ffWatch(final int myGen, final int n) {
+        h.postDelayed(new Runnable() { public void run() {
+            if (myGen != gen || server == null) return;
+            FfTv.Job J = server.ffJob(); if (J == null) return;
+            JSONObject e = new JSONObject();
+            try { e.put("type", "castInfo"); e.put("mode", "ffstate"); e.put("ffState", J.state()); e.put("why", J.lastLog()); e.put("alive", J.alive()); e.put("req", wantReq); } catch (Exception ignored) { }
+            emit(e);
+            if (J.alive() && n < 3) ffWatch(myGen, n + 1);
+        } }, 15000);
     }
 
     /* ---------------- V51 · 📻 la canción que suena (ICY) mientras el TV toca la radio ---------------- */

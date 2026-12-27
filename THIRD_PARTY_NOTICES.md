@@ -213,3 +213,20 @@ Prometeo usa jump3r para guardar como **MP3** el audio que se extrae de un video
 - Código fuente tomado del proyecto lamejs (https://github.com/zhuker/lamejs, carpeta `src/main/java`).
 - El código fuente completo de jump3r va publicado junto con el de Prometeo en este repositorio, para que
   cualquiera pueda modificarlo o reemplazarlo como permite la LGPL.
+
+## FFmpeg n7.1 — GNU LGPL 3.0 o posterior (V52)
+
+Prometeo usa FFmpeg para **convertir solo el sonido** de algunos canales de TV (por ejemplo AAC-LATM o MP2) a AAC cuando se
+mandan al Chromecast, que no entiende ese sonido. El video pasa tal cual. Todo ocurre en el teléfono.
+
+- Autores: los desarrolladores de FFmpeg (https://ffmpeg.org).
+- Armado solo con partes LGPL: `--enable-version3 --disable-gpl --disable-nonfree`, como librerías compartidas
+  (`libavcodec`, `libavformat`, `libavutil`, `libavfilter`, `libswresample`) + el programa `ffmpeg` (`libffmpegexec.so`).
+  La persona puede reemplazarlas por otras compiladas por ella, como permite la LGPL.
+- Licencia: GNU Lesser General Public License 3.0 o posterior (`LICENSES/LGPL-3.0.txt`, que se apoya en `LICENSES/GPL-3.0.txt`).
+- Receta exacta con la que se arma (código fuente oficial de FFmpeg n7.1 sin cambios): `ffmpeg/armar_ffmpeg.sh` y
+  `ffmpeg/ffmpeg_github_actions.yml` en este repositorio.
+
+## Mbed TLS 3.6.2 — Apache License 2.0 (V52)
+
+FFmpeg usa Mbed TLS para abrir canales por `https://`. © The Mbed TLS Contributors. Licencia: `LICENSES/Apache-2.0.txt`.

@@ -301,8 +301,31 @@ final class Library {
     }
 
     /** Solo se pueden abrir archivos (o carpetas) que el usuario eligió con el selector de Android */
+    /** V52 📥: lo que se abrió con «Abrir con Prometeo» (permiso solo mientras dura) */
+    private static final java.util.Set<String> opened = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+    static void allowOpened(Uri u) { if (u != null) opened.add(u.toString()); }
+    /* V52-2 🎙: lo que guarda el propio Prometeo (grabaciones de radio) siempre se puede abrir en Prometeo */
+    static void allowOwn(Context ctx, String uri) {
+        if (uri == null || uri.isEmpty()) return;
+        try { android.content.SharedPreferences p = ctx.getSharedPreferences("pm_own", 0);
+              java.util.Set<String> s = new java.util.HashSet<>(p.getStringSet("u", new java.util.HashSet<String>()));
+              s.add(uri); p.edit().putStringSet("u", s).apply(); } catch (Exception ignored) { }
+    }
+    private static boolean isOwn(Context ctx, Uri uri) {
+        try { if (ctx.getSharedPreferences("pm_own", 0).getStringSet("u", new java.util.HashSet<String>()).contains(uri.toString())) return true; } catch (Exception ignored) { }
+        /* además: archivo de MediaStore cuyo dueño es Prometeo (Android 10+) */
+        if (android.os.Build.VERSION.SDK_INT >= 29 && "media".equals(uri.getAuthority())) {
+            android.database.Cursor c = null;
+            try { c = ctx.getContentResolver().query(uri, new String[]{ "owner_package_name" }, null, null, null);
+                  if (c != null && c.moveToFirst()) return ctx.getPackageName().equals(c.getString(0)); }
+            catch (Exception ignored) { } finally { if (c != null) c.close(); }
+        }
+        return false;
+    }
     static boolean uriAllowed(Context ctx, Uri uri) {
         String s = uri.toString();
+        if (opened.contains(s)) return true;
+        if (isOwn(ctx, uri)) return true;
         try {
             for (UriPermission p : ctx.getContentResolver().getPersistedUriPermissions()) {
                 if (!p.isReadPermission()) continue;

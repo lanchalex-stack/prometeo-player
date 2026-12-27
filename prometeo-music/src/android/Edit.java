@@ -76,21 +76,25 @@ final class Edit {
 
     /** Siguiente nombre libre: "base_001" (busca en Música o en Películas, cualquier extensión) */
     static String nextName(Context ctx, String base, boolean video) {
-        base = clean(base).replaceAll("_\\d{3}$", "");
+        base = clean(base);
+        /* V52-2: si el nombre ya termina en número («Rebelión 001», «Rebelión_001») el nuevo sigue la cuenta → «Rebelión 002» */
+        String sep = "_"; int own = 0;
+        Matcher m0 = Pattern.compile("^(.*?)([ _])(\\d{3,})$").matcher(base);
+        if (m0.find() && m0.group(1).trim().length() > 0) { sep = m0.group(2); try { own = Integer.parseInt(m0.group(3)); } catch (Exception ignored) { } base = m0.group(1); }
         Uri col = video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
-        int max = 0;
-        Pattern p = Pattern.compile("^" + Pattern.quote(base) + "_(\\d{3,})\\.[A-Za-z0-9]+$");
+        int max = own;
+        Pattern p = Pattern.compile("^" + Pattern.quote(base) + Pattern.quote(sep) + "(\\d{3,})\\.[A-Za-z0-9]+$");
         Cursor c = null;
         try {
             c = ctx.getContentResolver().query(col, new String[]{ MediaStore.MediaColumns.DISPLAY_NAME },
-                    MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?", new String[]{ base + "\\_%" }, null);
+                    MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?", new String[]{ base + "%" }, null);
             while (c != null && c.moveToNext()) {
                 Matcher m = p.matcher(c.isNull(0) ? "" : c.getString(0));
                 if (m.find()) max = Math.max(max, Integer.parseInt(m.group(1)));
             }
         } catch (Exception ignored) {
         } finally { if (c != null) c.close(); }
-        return String.format(Locale.ROOT, "%s_%03d", base, max + 1);
+        return String.format(Locale.ROOT, "%s%s%03d", base, sep, max + 1);
     }
 
     private static boolean nameTaken(Context ctx, String display, boolean video) {

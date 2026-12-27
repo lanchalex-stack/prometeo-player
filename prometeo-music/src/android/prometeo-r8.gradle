@@ -31,3 +31,10 @@ android {
         }
     }
 }
+
+// V52 🎬: FFmpeg (libffmpegexec.so) se ejecuta como programa → las librerías nativas tienen que quedar descomprimidas en el teléfono.
+android {
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+    }
+}

@@ -1,0 +1,75 @@
+# Prometeo · arma FFmpeg propio SOLO LGPL para Android (64 y 32 bits)
+# Se lanza solo al subir cambios en herramientas/ffmpeg/, o a mano desde la pestaña Actions.
+name: FFmpeg LGPL para Prometeo
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'herramientas/ffmpeg/**'
+      - '.github/workflows/ffmpeg.yml'
+permissions:
+  contents: read
+jobs:
+  armar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Android NDK r27c
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+          add-to-path: false
+      - name: Armar FFmpeg (${{ matrix.abi }})
+        env:
+          NDK: ${{ steps.ndk.outputs.ndk-path }}
+          TRABAJO: ${{ runner.temp }}/trabajo
+        run: bash herramientas/ffmpeg/armar_ffmpeg.sh ${{ matrix.abi }}
+      - name: Revisar 16 KB, separar símbolos y medir
+        env:
+          NDK: ${{ steps.ndk.outputs.ndk-path }}
+          TRABAJO: ${{ runner.temp }}/trabajo
+        run: |
+          set -euo pipefail
+          TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          S="$TRABAJO/salida/${{ matrix.abi }}"
+          E="$RUNNER_TEMP/entrega/${{ matrix.abi }}"
+          mkdir -p "$E/libs" "$E/simbolos" "$E/prueba_termux"
+          for f in "$S"/lib/lib*.so; do
+            n=$(basename "$f")
+            cp -L "$f" "$E/simbolos/$n"
+            "$TC/llvm-strip" --strip-unneeded -o "$E/libs/$n" "$f"
+            if "$TC/llvm-readelf" -lW "$E/libs/$n" | awk '$1=="LOAD"{print $NF}' | grep -vq '^0x4000$'; then
+              echo "❌ $n no está alineada a 16 KB"; exit 1
+            fi
+          done
+          # V52: el programa ffmpeg va DENTRO de la app como «libffmpegexec.so» (Android solo deja ejecutar lo que está en la carpeta de librerías)
+          "$TC/llvm-strip" --strip-unneeded -o "$E/libs/libffmpegexec.so" "$S/bin/ffmpeg"
+          if "$TC/llvm-readelf" -lW "$E/libs/libffmpegexec.so" | awk '$1=="LOAD"{print $NF}' | grep -vq '^0x4000$'; then
+            echo "❌ libffmpegexec.so no está alineada a 16 KB"; exit 1
+          fi
+          # Para la prueba en Termux: el programa ffmpeg + las mismas librerías (en Android no llevan número de versión)
+          cp "$E"/libs/*.so "$E/prueba_termux/"
+          "$TC/llvm-strip" --strip-unneeded -o "$E/prueba_termux/ffmpeg" "$S/bin/ffmpeg"
+          "$TC/llvm-strip" --strip-unneeded -o "$E/prueba_termux/ffprobe" "$S/bin/ffprobe"
+          cp "$S"/COPYING.* "$S"/LICENSE.mbedtls "$S"/configuracion.txt "$E/"
+          {
+            echo "ABI: ${{ matrix.abi }}"
+            grep -E '^License:' "$S/configuracion.txt"
+            echo "✅ Todas las librerías alineadas a 16 KB"
+            echo "Peso de las librerías (lo que crecería Prometeo en este tipo de teléfono):"
+            du -ch "$E"/libs/*.so | tail -1
+            ls -l "$E/libs"
+          } | tee "$E/informe.txt"
+          echo "### ${{ matrix.abi }}" >> "$GITHUB_STEP_SUMMARY"
+          sed 's/^/    /' "$E/informe.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-${{ matrix.abi }}
+          path: ${{ runner.temp }}/entrega/${{ matrix.abi }}
+          retention-days: 30

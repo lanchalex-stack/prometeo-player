@@ -130,6 +130,33 @@ final class CastServer {
 
     synchronized void stopLive() { if (live != null) { live.stop(); live = null; } }
 
+    /* ---------------- V52 · 🎬 canal con el sonido convertido por FFmpeg ---------------- */
+    private FfTv.Job ff;
+    synchronized void stopFf() { if (ff != null) { ff.stop(); ff = null; } }
+    synchronized String ffFor(android.content.Context c, String upstream, String codec) {
+        String ip = localIp();
+        if (ip == null || ss == null) return null;
+        /* V52-2: el mismo canal que ya se está convirtiendo → se usa la misma conversión (dos pedidos seguidos no se pisan) */
+        if (ff != null && ff.alive() && upstream != null && upstream.equals(ff.upstream)) return base(ip) + "/f/" + ff.id + "/index.m3u8";
+        stopFf();
+        ff = FfTv.start(c, upstream, codec);
+        return ff == null ? null : base(ip) + "/f/" + ff.id + "/index.m3u8";
+    }
+    synchronized FfTv.Job ffJob() { return ff; }
+    private void serveFf(String rest, boolean head, OutputStream out) throws Exception {
+        FfTv.Job J; synchronized (this) { J = ff; }
+        int sl = rest.indexOf('/');
+        if (J == null || sl < 0 || !rest.substring(0, sl).equals(J.id)) { send(out, "404 Not Found", null, 0, null, null); return; }
+        String name = rest.substring(sl + 1); int q = name.indexOf('?'); if (q >= 0) name = name.substring(0, q);
+        if (!name.matches("index\\.m3u8|s\\d{6}\\.ts")) { send(out, "404 Not Found", null, 0, null, null); return; }
+        java.io.File f = new java.io.File(J.dir, name);
+        if (!f.isFile()) { send(out, "404 Not Found", null, 0, null, null); return; }
+        byte[] data = java.nio.file.Files.readAllBytes(f.toPath());
+        sendNoCache(out, name.endsWith(".ts") ? "video/mp2t" : "application/vnd.apple.mpegurl", data.length);
+        if (!head) out.write(data);
+        out.flush();
+    }
+
     /** Dirección de la lista de pedacitos de una emisora (MP3 o AAC); empieza a recibirla ya */
     synchronized String hlsFor(String upstream, boolean aac) {
         String ip = localIp();
@@ -369,6 +396,7 @@ final class CastServer {
             boolean head = "HEAD".equals(method);
             if ("OPTIONS".equals(method)) { send(out, "204 No Content", null, 0, null, null); s.close(); return; }
             if (("GET".equals(method) || head) && path.startsWith("/" + token + "/h/")) { serveLive(path.substring(token.length() + 4), head, out); s.close(); return; }
+            if (("GET".equals(method) || head) && path.startsWith("/" + token + "/f/")) { serveFf(path.substring(token.length() + 4), head, out); s.close(); return; }   /* V52 🎬 */
             if (("GET".equals(method) || head) && path.startsWith("/" + token + "/p/")) { relay(path.substring(token.length() + 4), range, head, out); s.close(); return; }
             if (("GET".equals(method) || head) && path.startsWith("/" + token + "/i/")) { sendArt(head, out); s.close(); return; }   /* v49-5 (#35) — «/a/» es de las canciones */
             if (("GET".equals(method) || head) && path.startsWith("/" + token + "/m/")) { srvRelay(path.substring(token.length() + 4), range, head, out); s.close(); return; }

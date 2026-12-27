@@ -187,6 +187,7 @@ final class EdPreview {
             case "play": player.play(); break;
             case "pause": segEnd = -1; player.pause(); break;
             case "toggle": toggle(); break;
+            case "vol": player.setVolume(Math.max(0, Math.min(100, a)) / 100f); break;   /* V52-2: la vista previa del GIF sin sonido */
             default: break;
         }
     }

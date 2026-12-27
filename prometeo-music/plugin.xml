@@ -41,6 +41,21 @@
             <!-- Ecualizador: aplicar el ecualizador de Android al sonido de la radio y la TV de Prometeo (permiso normal, sin aviso) -->
             <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
         </config-file>
+        <!-- V52 📥 «Abrir con Prometeo»: canciones, videos y letras (.lrc / .txt) desde otras apps -->
+        <config-file target="AndroidManifest.xml" parent="/manifest/application/activity[@android:name='MainActivity']">
+            <intent-filter android:label="Prometeo Player">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="text/x-lrc" />
+                <data android:mimeType="application/x-lrc" />
+                <data android:mimeType="application/lrc" />
+            </intent-filter>
+        </config-file>
         <!-- Radio: muchas emisoras transmiten con http:// (sin s). Esto solo permite reproducirlas. -->
         <edit-config file="AndroidManifest.xml" target="/manifest/application" mode="merge">
             <application android:usesCleartextTraffic="true" />
@@ -122,6 +137,12 @@
         <source-file src="src/android/Shots.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/Subs.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/Edit.java" target-dir="src/com/prometeo/music" />
+        <source-file src="src/android/Recorder.java" target-dir="src/com/prometeo/music" />
+        <source-file src="src/android/FfTv.java" target-dir="src/com/prometeo/music" />
+        <source-file src="src/android/GifMaker.java" target-dir="src/com/prometeo/music" />
+        <source-file src="src/android/JfDownload.java" target-dir="src/com/prometeo/music" />
+        <source-file src="src/android/Wave.java" target-dir="src/com/prometeo/music" />
+        <source-file src="src/android/OpenWith.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/AutoService.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/AutoPlayer.java" target-dir="src/com/prometeo/music" />
         <source-file src="src/android/AutoArt.java" target-dir="src/com/prometeo/music" />

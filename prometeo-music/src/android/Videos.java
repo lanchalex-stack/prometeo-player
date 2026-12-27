@@ -125,7 +125,11 @@ final class Videos {
         try {
             if (fr == null || !u.toString().equals(frUri)) {
                 if (fr != null) try { fr.release(); } catch (Exception ignored) { }
-                fr = new android.media.MediaMetadataRetriever(); fr.setDataSource(ctx, u); frUri = u.toString();
+                fr = new android.media.MediaMetadataRetriever();
+                /* V52-2 🎬 video de tu servidor (Jellyfin): se leen solo los pedacitos que hacen falta */
+                if ("http".equals(u.getScheme()) || "https".equals(u.getScheme())) { java.util.Map<String, String> hd = new java.util.HashMap<>(); hd.put("User-Agent", "PrometeoPlayer"); fr.setDataSource(u.toString(), hd); }
+                else fr.setDataSource(ctx, u);
+                frUri = u.toString();
             }
             int opt = exact ? android.media.MediaMetadataRetriever.OPTION_CLOSEST : android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC;
             Bitmap f = Build.VERSION.SDK_INT >= 27 ? fr.getScaledFrameAtTime(ms * 1000, opt, exact ? 640 : 240, exact ? 640 : 240) : fr.getFrameAtTime(ms * 1000, opt);

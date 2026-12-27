@@ -16,6 +16,17 @@
 
 ---
 
+## ✨ Novedades de la V52
+
+- 🎙 **Graba la radio:** con «● Grabar», junto a 🌙 Dormir, guardas la emisora tal cual suena para escucharla después (uso personal). Las grabaciones van en 📻 Emisoras › 🎙 Grabadas y nunca se mezclan con tu música.
+- ☁️ **Tu servidor, más completo:** entra a Navidrome con una 🔑 **llave** (tu clave no se guarda en el teléfono), escucha sus 📻 **radios** y las canciones MP3 suenan **al instante**, bajando el resto por detrás.
+- 🎬 **Videos de tu Jellyfin:** entra con un **código** o con usuario y clave (la clave nunca se guarda) y mira tus videos en 🎬 Videos, con ⭐ Favoritos, ▶ Seguir viendo, 📺 TV en vivo (si tu Jellyfin tiene canales) y al Chromecast con su barra de tiempo.
+- 🎞️ **Haz un GIF** de hasta 5 segundos de cualquier video del teléfono, de la SD o de tu servidor, y compártelo.
+- 🎯 **Recorta, corta y haz GIF más fácil:** arrastras las dos agarraderas amarillas y sale una lupa para ser exacto; 🎯 Afinar de 0,1 s y 🎧 oír el inicio y el final.
+- 📥 **Abre con Prometeo** canciones, videos y letras desde WhatsApp, Archivos o el navegador. Las letras se ponen en un toque.
+- ⚙️ **Ajustes:** todas las herramientas juntas detrás de la tuerquita. La versión ahora está en ⓘ Acerca de, junto a 🔄 **Buscar actualizaciones** (abre Prometeo en Google Play).
+- 🐞 **Arreglos:** al volver a Prometeo ya no se queda la pantalla en blanco (Prometeo revisa la pantalla y la arregla solo) y ya no sale el aviso falso de «sin conexión».
+
 ## ✨ Novedades de la V51c
 
 - 📚 **Biblioteca con vistas:** tu música en 🎵 Canciones, 👤 Artistas, 💿 Álbumes o 📁 Carpetas, cada una con su portadita. Con «↕ Ordenar» la acomodas por nombre, artista, álbum o las más escuchadas, y con el índice de letras de la derecha saltas rápido.
